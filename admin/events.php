@@ -189,6 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
     if ($action === 'delete_event' && $id) {
         $pdo->prepare("DELETE FROM event_registrations WHERE event_id=?")->execute([$id]);
         $pdo->prepare("DELETE FROM event_guest_registrations WHERE event_id=?")->execute([$id]);
+        eventPhotosDelete($id);
         $pdo->prepare("DELETE FROM events WHERE id=?")->execute([$id]);
         $_SESSION['flash'] = ['type'=>'success','msg'=>'Event deleted. Its link no longer works.'];
     }
@@ -199,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
             $inClause = implode(',', $ids);
             if ($bulkOp === 'activate')   $pdo->exec("UPDATE events SET is_active = 1 WHERE id IN ({$inClause})");
             if ($bulkOp === 'deactivate') $pdo->exec("UPDATE events SET is_active = 0 WHERE id IN ({$inClause})");
-            if ($bulkOp === 'delete') { $pdo->exec("DELETE FROM event_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM event_guest_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM events WHERE id IN ({$inClause})"); }
+            if ($bulkOp === 'delete') { foreach ($ids as $x) eventPhotosDelete((int)$x); $pdo->exec("DELETE FROM event_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM event_guest_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM events WHERE id IN ({$inClause})"); }
             $_SESSION['flash'] = ['type'=>'success','msg'=>count($ids) . ' event(s) updated.'];
         } else {
             $_SESSION['flash'] = ['type'=>'error','msg'=>'Select at least one event first.'];
@@ -340,6 +341,7 @@ adminWrap(function() use ($events, $all, $counts, $tab, $q, $editId, $shareId, $
         <a href="event-registrations.php?event=<?= $e['id'] ?>" class="rarl-btn rarl-btn-sm rarl-btn-dark"><i class="fa-solid fa-users"></i> Attendees</a>
         <?php if (empty($e['online_url']) && (!$isPast || $e['event_date'] >= date('Y-m-d', strtotime('-2 days')))): ?><a href="checkin.php" class="rarl-btn rarl-btn-sm" title="Scan check-in passes"><i class="fa-solid fa-qrcode"></i> Check-in</a><?php endif; ?>
         <button type="button" class="rarl-btn rarl-btn-sm" data-edit-event="<?= (int)$e['id'] ?>"><i class="fa-solid fa-pen"></i> Edit</button>
+        <a href="event-photos.php?event=<?= (int)$e['id'] ?>" class="rarl-btn rarl-btn-sm"><i class="fa-regular fa-images"></i> Photos</a>
         <button type="button" class="rarl-btn rarl-btn-sm" data-share-event="<?= (int)$e['id'] ?>"><i class="fa-solid fa-share-nodes"></i> Share</button>
         <div class="ml-auto flex">
           <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="duplicate_event"><input type="hidden" name="ev_id" value="<?= $e['id'] ?>"><button class="rarl-icon-btn" title="Duplicate" data-no-loading><i class="fa-solid fa-copy"></i></button></form>

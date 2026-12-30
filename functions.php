@@ -1270,6 +1270,7 @@ require_once __DIR__ . '/extras.php';
 require_once __DIR__ . '/premade-templates.php';
 require_once __DIR__ . '/standing.php';
 require_once __DIR__ . '/libs/SlideDecks.php';
+require_once __DIR__ . '/libs/Speakers.php';
 require_once __DIR__ . '/libs/DuplicateCheck.php';
 require_once __DIR__ . '/libs/Secrets.php';
 require_once __DIR__ . '/libs/BlogShare.php';

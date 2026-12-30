@@ -82,6 +82,29 @@ $pdo->exec("UPDATE announcements SET title = 'New event: CI Pin Renamed', conten
 $ok('older posts: past unpinned, renamed event by its date, upcoming kept', [$pinned('New event: CI Pin Past'), $pinned('New event: CI Pin Renamed'), $pinned('New event: CI Pin Next')] === [0, 0, 1]);
 $pdo->exec("DELETE FROM announcements WHERE title LIKE 'New event: CI Pin%'"); $pdo->exec("DELETE FROM events WHERE title LIKE 'CI Pin%'");
 
+echo "Speakers\n";
+foreach ([['Prof Hélio Lemes Costa PhD', 'helio-lemes-costa'], ['Dr. Şükrü Ünal, Ph.D.', 'sukru-unal'], ['Md. Rahim', 'md-rahim'], ['প্রফেসর রহিম', 'প্রফেসর-রহিম'], ['Prof.', ''], ['TBA', ''], ['O&#039;Neil Smith', 'o-neil-smith']] as [$a, $b])
+    $ok("address of “{$a}”", speakerSlug($a) === $b);
+foreach ([['Hanie Golshadi, Dr. Somaye Akbari', ['hanie-golshadi', 'somaye-akbari']], ['Dr Ali Reza and Prof Jane Doe', ['ali-reza', 'jane-doe']], ['Costa, Hélio', ['costa-helio']],
+    ['Khadijeh Mahmoodi, PhD', ['khadijeh-mahmoodi']], ['Arvind Shaligram, University of Pune', ['arvind-shaligram']], ['Alexander Anderson', ['alexander-anderson']], ['', []], ['N/A', []]] as [$a, $b])
+    $ok("people in “{$a}”", array_map('strval', array_keys(speakerNames($a))) === $b);
+$pdo->exec("INSERT INTO speakers (slug, bio) VALUES ('ci-speaker', 'About &amp; more')");
+$s = speakersAll()['ci-speaker'] ?? [];
+$ok('a speaker comes from the published talks', count($s['talks'] ?? []) === 2 && $s['bio'] === 'About & more');
+$ok('names link to their page', speakerLinksHtml('Ci Speaker, Nobody &lt;b&gt;') === '<a href="speaker.php?s=ci-speaker" class="underline underline-offset-4 decoration-gray-300 hover:decoration-current">Ci Speaker</a>, Nobody &lt;b&gt;');
+$keep = fn() => $pdo->query('SELECT GROUP_CONCAT(slug) FROM speakers')->fetchColumn();
+speakerRenamed('Ci Speaker', 'Cia Speaker');
+$ok('a profile stays while the old name is in use', $keep() === 'ci-speaker');
+$pdo->exec("UPDATE talks SET speaker_name = 'Cia Speaker'"); speakerRenamed('Ci Speaker', 'Dr Cia Speaker');
+$ok('and moves with a corrected name', $keep() === 'cia-speaker');
+$pdo->exec("UPDATE talks SET speaker_name = 'Ci Speaker'"); $pdo->exec('DELETE FROM speakers');
+
+echo "Event photos\n";
+$im = imagecreatetruecolor(2400, 1200); $f = tempnam(sys_get_temp_dir(), 'ph'); imagepng($im, $f);
+$ok('a photo is saved in two sizes', eventPhotoAdd(1, $f) > 0 && ($p = eventPhotos(1)[0]) && [(int)$p['width'], (int)$p['height']] === [1800, 900] && getimagesize(UPLOADS_PATH . '/events/t-' . $p['file'])[0] === 720);
+file_put_contents($f, '<?php echo 1;'); $ok('something else is refused', eventPhotoAdd(1, $f) === null && count(eventPhotos(1)) === 1);
+eventPhotosDelete(1); $ok('and removed with its files', !eventPhotos(1) && !is_file(UPLOADS_PATH . '/events/' . $p['file'])); unlink($f);
+
 // Leave the seeded data as it was.
 $pdo->exec("UPDATE talks SET title = 'CI Swarm Robotics', slug = 'ci-swarm-robotics', file_hash = NULL, blog_post_id = NULL, blog_post_url = NULL WHERE id = 1");
 $pdo->exec("DELETE FROM settings WHERE `key` = 'blog_share'"); $pdo->exec("DELETE FROM announcements WHERE title = 'CI dup notice'");

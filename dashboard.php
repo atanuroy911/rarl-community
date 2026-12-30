@@ -189,14 +189,14 @@ echo htmlHead('Home');
             <?php else: ?><div class="text-[10px] font-bold text-gray-500 py-1.5">TBA</div><?php endif; ?>
           </div>
           <div class="min-w-0 flex-1">
-            <a href="events.php#event-<?= (int)$e['id'] ?>" class="block text-sm font-semibold text-gray-900 dark:text-white leading-snug hover:text-rarl-red line-clamp-2"><?= $h($e['title']) ?></a>
+            <a href="events.php?event=<?= (int)$e['id'] ?>" class="block text-sm font-semibold text-gray-900 dark:text-white leading-snug hover:text-rarl-red line-clamp-2"><?= $h($e['title']) ?></a>
             <p class="text-xs text-gray-500 truncate"><?= ucfirst($e['type']) ?><?= $e['event_time'] && $e['event_date'] ? ' · ' . $h(eventTimeText($e)) : '' ?><?= $e['location'] ? ' · ' . $h($e['location']) : ($e['online_url'] ? ' · Online' : '') ?></p>
             <div class="mt-1.5">
               <?php if (!$isActive): ?>
-              <a href="events.php#event-<?= (int)$e['id'] ?>" class="text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red">Details</a>
+              <a href="events.php?event=<?= (int)$e['id'] ?>" class="text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red">Details</a>
               <?php elseif ($mine): ?>
               <span class="text-xs font-semibold text-green-700 dark:text-green-400"><i class="fa-solid fa-check"></i> You're going</span>
-              <?php if ($e['my_status'] === 'registered' && !$e['online_url']): ?> · <a href="events.php#pass-<?= (int)$e['id'] ?>" class="text-xs font-semibold text-rarl-red hover:underline"><i class="fa-solid fa-qrcode"></i> Pass</a><?php endif; ?>
+              <?php if ($e['my_status'] === 'registered' && !$e['online_url']): ?> · <a href="events.php?event=<?= (int)$e['id'] ?>#pass-<?= (int)$e['id'] ?>" class="text-xs font-semibold text-rarl-red hover:underline"><i class="fa-solid fa-qrcode"></i> Pass</a><?php endif; ?>
               <?php if ($e['online_url'] && in_array(eventPhase($e), ['live', 'upcoming'], true) && $e['starts_at_utc'] && $e['starts_at_utc'] <= gmdate('Y-m-d H:i:s', time() + 3600)): ?> · <a href="<?= $h($e['online_url']) ?>" target="_blank" rel="noopener" class="text-xs font-semibold text-rarl-red hover:underline">Join now</a><?php endif; ?>
               <?php elseif ($full): ?>
               <span class="text-xs font-semibold text-gray-500">Fully booked</span>

@@ -502,6 +502,29 @@ CREATE TABLE IF NOT EXISTS `talks` (
   KEY `idx_category` (`category_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `speakers` (
+  `slug` varchar(100) NOT NULL COMMENT 'the name as in libs/Speakers.php speakerSlug(); who exists comes from talks and events',
+  `affiliation` varchar(255) DEFAULT NULL,
+  `bio` text DEFAULT NULL,
+  `photo_path` varchar(255) DEFAULT NULL COMMENT 'file in uploads/people',
+  `website_url` varchar(500) DEFAULT NULL,
+  `linkedin_url` varchar(500) DEFAULT NULL,
+  `scholar_url` varchar(500) DEFAULT NULL,
+  `is_hidden` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'no public page',
+  PRIMARY KEY (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `event_photos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `event_id` int(11) NOT NULL,
+  `file` varchar(255) NOT NULL COMMENT 'in uploads/events; t-<file> is the small one',
+  `width` int(11) NOT NULL DEFAULT 0,
+  `height` int(11) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_event` (`event_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `videos` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `youtube_id` varchar(20) NOT NULL,

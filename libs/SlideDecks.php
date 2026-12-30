@@ -64,7 +64,7 @@ function talkCleanAbandoned(): void {
 
 // ── Reading ────────────────────────────────────────────────
 
-const TALK_SELECT = 'SELECT t.*, e.title AS event_title, e.event_date, c.name AS category_name, c.slug AS category_slug
+const TALK_SELECT = 'SELECT t.*, e.title AS event_title, e.event_date, e.visibility AS event_visibility, e.is_active AS event_active, c.name AS category_name, c.slug AS category_slug
     FROM talks t LEFT JOIN events e ON e.id = t.event_id LEFT JOIN resource_categories c ON c.id = t.category_id';
 
 /** Published talks, newest first. $f: event, category, q, limit, public_only. */
@@ -149,14 +149,39 @@ function talkPageBytes(array $t, int $page, bool $thumb, string $mark): ?string 
 // ── HTML pieces ────────────────────────────────────────────
 
 /** A cover card. The whole card is one link; members-only talks say so. */
-function talkCardHtml(array $t): string {
+function talkCardHtml(array $t, bool $showEvent = true): string {
     $wide = $t['page_width'] >= $t['page_height'];
-    $meta = array_filter([$t['speaker_name'] ? ex($t['speaker_name']) : '', $t['event_title'] ? ex($t['event_title']) : '']);
+    $meta = array_filter([$t['speaker_name'] ? ex($t['speaker_name']) : '', $showEvent && $t['event_title'] ? ex($t['event_title']) : '']);
     return '<a href="' . ex(talkUrl($t, false)) . '" class="rarl-media group">'
         . '<span class="rarl-media-cover"><img src="' . ex(talkCoverUrl($t)) . '" alt="" loading="lazy" draggable="false" class="' . ($wide ? 'object-cover' : 'object-cover object-top') . '"/>'
         . '<span class="rarl-media-tag">' . ($t['access_level'] === 'member' ? '<i class="fa-solid fa-lock"></i> Members · ' : '') . (int)$t['page_count'] . ($t['kind'] === 'document' ? ' page' : ' slide') . ($t['page_count'] == 1 ? '' : 's') . '</span></span>'
         . '<span class="rarl-media-title line-clamp-2">' . ex($t['title']) . '</span>'
         . ($meta ? '<span class="rarl-media-meta line-clamp-2">' . implode(' · ', $meta) . '</span>' : '') . '</a>';
+}
+
+/** The tabs under the title of Resources, Recordings and Speakers. */
+function resourceTabsHtml(string $on): string {
+    $out = '';
+    foreach (['home' => ['resources.php', 'Overview'], 'talks' => ['resources.php?view=talks', 'Talks &amp; slides'], 'videos' => ['videos.php', 'Recordings'], 'speakers' => ['speaker.php', 'Speakers'], 'topics' => ['resources.php#topics', 'Topics']] as $k => [$href, $label])
+        $out .= '<a href="' . $href . '"' . ($k === $on ? ' aria-current="page"' : '') . '>' . $label . '</a>';
+    return '<nav class="rarl-tabs mt-7" aria-label="Resources">' . $out . '</nav>'
+        // On a phone the tabs scroll: start where the current one is visible.
+        . '<script>(function(n){var a=n.querySelector("[aria-current]");if(a&&a.offsetLeft+a.offsetWidth>n.offsetLeft+n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-24;})(document.currentScript.previousElementSibling)</script>';
+}
+
+/** Makes every [data-share] button share or copy its link. */
+function shareButtonsJs(): string {
+    return <<<'HTML'
+<script>
+  document.querySelectorAll('[data-share]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (navigator.share && matchMedia('(pointer:coarse)').matches) { navigator.share({title: b.dataset.title, url: b.dataset.url}).catch(function () {}); return; }
+      var s = b.querySelector('span');
+      navigator.clipboard.writeText(b.dataset.url).then(function () { s.textContent = 'Link copied'; setTimeout(function () { s.textContent = 'Share'; }, 2000); }, function () { prompt('Copy this link', b.dataset.url); });
+    });
+  });
+</script>
+HTML;
 }
 
 /** Talks an Updates link points at (one talk, or every talk of an event), for a cover preview. */

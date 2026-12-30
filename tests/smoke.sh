@@ -55,7 +55,7 @@ PY
 }
 
 G="$WORK/guest.jar"
-if part public; then echo "Public pages"; for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=digital-twins" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
+if part public; then echo "Public pages"; for p in index.php events.php "events.php?event=1" speaker.php "speaker.php?s=ci-speaker" "speaker.php?s=nobody" "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=digital-twins" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
   check guest "$G" "$p"
 done; fi
 
@@ -70,7 +70,7 @@ grep -q 'Sign in\|name="password"' "$WORK/page.html" && fail "member login did n
 echo "Admin pages"
 A="$WORK/admin.jar"
 curl -s -c "$A" -b "$A" -o /dev/null -d "step=password&u=admin&p=ci-admin" "$BASE/admin/login.php"
-if part admin; then for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php resources.php people.php \
+if part admin; then for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php speakers.php "speakers.php?edit=ci-speaker" "event-photos.php?event=1" resources.php people.php \
          certificates.php "certificates.php?view=history" membership-certificates.php templates.php inbox.php newsletter.php compose-email.php email-queue.php email-check.php \
          settings.php security.php partnerships.php plans.php migrate.php backup.php standing.php "standing.php?show=below" id-cards.php "id-cards.php?show=nophoto"; do
   check admin "$A" "admin/$p"
@@ -134,6 +134,19 @@ want "public cover" 200 "$(code "$BASE/slide.php?cover=ci-swarm-robotics")"
 has 'data-viewer=' "$BASE/talk.php?s=ci-members-talk" && fail "a visitor got the viewer of a members-only talk"
 has 'data-viewer=' -b "$M" "$BASE/talk.php?s=ci-members-talk" || fail "a member cannot open a members-only talk"
 has 'CI Hidden Talk' "$BASE/resources.php?view=talks" && fail "a hidden talk is listed"
+
+echo "Event and speaker pages"
+curl -s "$BASE/events.php?event=1" >"$WORK/ev.html"
+for t in 'CI Swarm Robotics' 'speaker.php?s=ci-speaker' 'data-guest-open="1"' '"@type":"Event"'; do grep -qF -- "$t" "$WORK/ev.html" || fail "the event page lacks: $t"; done
+grep -qE 'CI Hidden Talk|example.com/join' "$WORK/ev.html" && fail "the event page shows a hidden talk or the join link"
+has 'CI Link-only Workshop' "$BASE/events.php?event=2" && fail "a link-only event opens without its key"
+has 'CI Members Seminar' "$BASE/events.php?event=3" && fail "a visitor sees a members-only event"
+has 'CI Members Seminar' -b "$M" "$BASE/events.php?event=3" || fail "a member cannot open a members-only event"
+want "unknown speaker" 404 "$(code "$BASE/speaker.php?s=nobody")"
+has 'CI Hidden Talk' "$BASE/speaker.php?s=ci-speaker" && fail "a hidden talk is on the speaker's page"
+has 'speaker.php?s=ci-speaker' "$BASE/sitemap.php" || fail "speakers are missing from the sitemap"
+want "event photos without signing in" 302 "$(code -d "event=1" "$BASE/admin/event-photos.php")"
+want "event photo without the token" 403 "$(code -b "$A" -d "event=1" "$BASE/admin/event-photos.php")"
 
 echo "Duplicate warnings"
 AT=$(curl -s -b "$A" "$BASE/admin/talks.php" -o "$WORK/talks.html"; grep -o 'name="acsrf" value="[^"]*"' "$WORK/talks.html" | head -1 | sed 's/.*value="//;s/"//')

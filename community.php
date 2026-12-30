@@ -269,7 +269,7 @@ $tab = ($_GET['tab'] ?? '') === 'announcements' || !$isMember ? 'announcements' 
         <div class="px-4 pt-4 pb-2 flex items-center justify-between"><h2 class="text-sm font-bold text-gray-900 dark:text-white">Upcoming events</h2><a href="events.php" class="text-xs font-semibold text-gray-500 hover:text-rarl-red">See all</a></div>
         <ul class="divide-y divide-gray-100 dark:divide-gray-800">
           <?php foreach ($upcomingEvents as $ev): ?>
-          <li><a href="events.php#event-<?= (int)$ev['id'] ?>" class="flex gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/60">
+          <li><a href="events.php?event=<?= (int)$ev['id'] ?>" class="flex gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/60">
             <span class="w-11 text-center flex-shrink-0 rounded-lg border border-gray-200 dark:border-gray-700 py-1 h-fit"><?php if ($ev['event_date']): ?><span class="block text-[10px] font-bold uppercase text-rarl-red leading-tight"><?= date('M', strtotime($ev['event_date'])) ?></span><span class="block font-heading font-bold text-lg text-gray-900 dark:text-white leading-none"><?= date('d', strtotime($ev['event_date'])) ?></span><?php else: ?><span class="block text-[10px] font-bold text-gray-500 py-1.5">TBA</span><?php endif; ?></span>
             <span class="text-sm font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2"><?= ex($ev['title']) ?></span>
           </a></li>

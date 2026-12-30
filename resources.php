@@ -43,7 +43,6 @@ $lead  = $topic ? $plain($topic['description']) : ($event ? 'Slides from every t
 echo htmlHead($title, false, ['description' => $lead ?: 'Slides, recordings, courses, books and tools on robotics, AI and automation from the Robotics & Automation Research Lab (RARL).']
     + ($event && $talks ? ['image' => talkCoverUrl($talks[0], true)] : []));
 
-$tab = fn(string $href, string $label, bool $on) => '<a href="' . $href . '"' . ($on ? ' aria-current="page"' : '') . '>' . $label . '</a>';
 $head = fn(string $t, string $href = '', string $more = '') => '<div class="flex items-baseline justify-between gap-4 mb-5"><h2 class="font-heading text-xl text-gray-900 dark:text-white">' . $t . '</h2>' . ($href ? '<a href="' . $href . '" class="py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white underline underline-offset-4 decoration-gray-300">' . $more . '</a>' : '') . '</div>';
 ?>
 <?= publicNav('resources') ?>
@@ -53,7 +52,7 @@ $head = fn(string $t, string $href = '', string $more = '') => '<div class="flex
     <h1 class="font-heading text-3xl text-gray-900 dark:text-white"><?= ex($title) ?></h1>
     <?php if ($lead): ?><p class="mt-3 text-lg text-gray-600 dark:text-gray-400"><?= ex($lead) ?></p><?php endif; ?>
     <?php if (!$topic && !$event): ?>
-    <nav class="rarl-tabs mt-7" aria-label="Resources"><?= $tab('resources.php', 'Overview', $view === 'home') . $tab('resources.php?view=talks', 'Talks &amp; slides', $view === 'talks') . $tab('videos.php', 'Recordings', false) . $tab('resources.php#topics', 'Topics', false) ?></nav>
+    <?= resourceTabsHtml($view) ?>
     <?php endif; ?>
   </div>
 </section>

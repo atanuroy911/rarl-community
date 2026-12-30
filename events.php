@@ -1,11 +1,12 @@
 <?php
 /**
  * RARL — Events & Webinars
- * Card grid; every card opens a detail modal (description, schedule, place,
- * speaker, capacity, RSVP, add-to-calendar, share). ?event=ID links (plus
- * &k=KEY for link-only events) open the modal directly, so Home, the feed,
- * emails and shared links can deep-link to an event; #event-ID works for
- * events already on the page.
+ *   events.php[?tab=past]    the list
+ *   events.php?event=ID      one event: registration before it, and after it the
+ *                            recording, slides, speakers, photos and certificate
+ *                            (plus &k=KEY for link-only events)
+ *   events.php?guest=TOKEN   a guest's registration, shown over the event's page
+ * Older links (#event-ID) are sent on to the event's page.
  * Times are shown in the event's own time zone, with the viewer's local time
  * added by the browser when it differs.
  */
@@ -244,6 +245,8 @@ if (!empty($_GET['guest'])) {
         if ($guestViewEvent['visibility'] === 'unlisted' && $guestViewEvent['share_token']) $_SESSION['event_keys'][(int)$guestViewEvent['id']] = $guestViewEvent['share_token'];
     }
 }
+// Behind the registration: the page of its event.
+if ($guestViewEvent && !$shared && eventCanView($guestViewEvent, $isActiveMember, $myMemberId)) $shared = $guestViewEvent;
 // Guest registrations made in this browser: event id => row (still valid tokens only).
 $guestRegs = [];
 if (!empty($_SESSION['guest_regs']) && is_array($_SESSION['guest_regs'])) {
@@ -280,12 +283,8 @@ if ($tab === 'upcoming') {
     $events = $pdo->query("SELECT * FROM events WHERE is_active = 1 AND {$listable} AND " . eventOverSql() . "
         ORDER BY COALESCE(starts_at_utc, TIMESTAMP(event_date, COALESCE(event_time, '00:00:00'))) DESC LIMIT 30")->fetchAll();
 }
-// Every visible event id, so a link to a past event from the upcoming tab (or vice versa) can switch tabs.
-$otherTabIds = array_map('intval', $pdo->query("SELECT id FROM events WHERE is_active = 1 AND {$listable} AND " . ($tab === 'upcoming' ? eventOverSql() : eventNotOverSql()))->fetchAll(PDO::FETCH_COLUMN));
-
-// Every event that gets a detail modal: the list, plus the linked event if it isn't in it (e.g. link-only).
-$modalEvents = $events;
-if ($shared && !in_array((int)$shared['id'], array_map('intval', array_column($events, 'id')), true)) $modalEvents[] = $shared;
+// The events on this page: the list, or the one a link points at.
+$modalEvents = $shared ? [$shared] : $events;
 
 $myRegistrations = []; $regCounts = [];
 if ($modalEvents) {
@@ -305,14 +304,26 @@ $typeIcons = ['workshop' => 'fa-screwdriver-wrench', 'webinar' => 'fa-video', 'h
 $typesPresent = array_values(array_unique(array_column($events, 'type')));
 $coverUrl = fn($e) => empty($e['cover_image']) ? null : (str_starts_with((string)$e['cover_image'], 'http') ? $e['cover_image'] : UPLOADS_URL . '/events/' . $e['cover_image']);
 
-// Recordings linked to these events (Admin → Videos).
-$eventTalks = talksReady() ? array_flip($pdo->query('SELECT DISTINCT event_id FROM talks WHERE is_published = 1 AND event_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)) : [];
-$eventVideos = [];
-if ($modalEvents && videosReady()) {
-    $ids = implode(',', array_map('intval', array_column($modalEvents, 'id')));
-    foreach ($pdo->query("SELECT id, event_id, youtube_id, access_level FROM videos WHERE is_published = 1 AND event_id IN ($ids) ORDER BY created_at") as $v) $eventVideos[(int)$v['event_id']] ??= $v;
+// What the list says a past event has, and what its own page shows.
+$has = ['slides' => talksReady() ? array_flip($pdo->query('SELECT DISTINCT event_id FROM talks WHERE is_published = 1 AND event_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)) : [],
+        'video' => videosReady() ? array_flip($pdo->query('SELECT DISTINCT event_id FROM videos WHERE is_published = 1 AND event_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)) : []];
+$pageVideos = $pageTalks = $speakers = $photos = $moreEvents = []; $myCert = null; $hasCerts = false;
+if ($shared) {
+    $sid = (int)$shared['id'];
+    if (isset($has['video'][$sid])) $pageVideos = $pdo->query("SELECT * FROM videos WHERE is_published = 1 AND event_id = {$sid} ORDER BY id")->fetchAll();
+    $pageTalks = talksList(['event' => $sid]);
+    $speakers = eventSpeakers($shared, $pageTalks);
+    $photos = eventPhotos($sid);
+    $hasCerts = (bool)$pdo->query("SELECT 1 FROM certificates WHERE event_id = {$sid} LIMIT 1")->fetchColumn();
+    if ($hasCerts && $isMember) {
+        $c = $pdo->prepare('SELECT uuid FROM certificates WHERE event_id = ? AND member_id = ? ORDER BY id DESC LIMIT 1'); $c->execute([$sid, $myMemberId]);
+        $myCert = $c->fetchColumn() ?: null;
+    }
+    // What is coming up first, then the latest past ones.
+    $moreEvents = $pdo->query("SELECT * FROM events WHERE is_active = 1 AND visibility <> 'unlisted' AND {$listable} AND id <> {$sid}
+        ORDER BY " . eventOverSql() . ', IF(' . eventOverSql() . ', -1, 1) * COALESCE(DATEDIFF(event_date, UTC_DATE()), 9999) LIMIT 3')->fetchAll();
 }
-$sharedCover = $shared ? $coverUrl($shared) : null;
+$sharedCover = $shared ? ($coverUrl($shared) ?: ($pageTalks ? talkCoverUrl($pageTalks[0], true) : null)) : null;
 echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($shared['title'], ENT_QUOTES) : ($sharedState === 'locked' ? 'Members-only event' : 'Events & Webinars')), false, [
     'description' => $shared
         ? trim(($shared['event_date'] ? html_entity_decode(eventWhenText($shared, true), ENT_QUOTES) . ' · ' : '') . ($shared['online_url'] && !$shared['location'] ? 'Online · ' : '') . mb_strimwidth(html_entity_decode(strip_tags((string)$shared['description']), ENT_QUOTES), 0, 180, '…'))
@@ -325,11 +336,182 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
 ]);
 ?>
 <?= publicNav('events') ?>
+<?php if ($shared):
+  // ── One event: everything about it on a page of its own ──
+  $e = $shared; $id = (int)$e['id']; $count = (int)($regCounts[$id] ?? 0);
+  $isFull = $e['capacity'] !== null && $count >= (int)$e['capacity'];
+  $myState = $myRegistrations[$id] ?? null; $mine = in_array($myState, ['registered', 'attended'], true);
+  $phase = eventPhase($e); $isPastEv = $phase === 'past';
+  $times = eventTimes($e);
+  $cover = $coverUrl($e); $icon = $typeIcons[$e['type']] ?? 'fa-calendar-days';
+  $link = eventUrl($e); $linkRel = eventUrl($e, false);
+  $kField = $e['visibility'] === 'unlisted' ? '<input type="hidden" name="k" value="' . ex($e['share_token']) . '">' : '';
+  $gcal = null;
+  if ($times['start']) {
+      $u = new DateTimeZone('UTC');
+      $dates = $times['all_day'] ? $times['start']->format('Ymd') . '/' . $times['end']->modify('+1 day')->format('Ymd')
+                                 : $times['start']->setTimezone($u)->format('Ymd\THis\Z') . '/' . $times['end']->setTimezone($u)->format('Ymd\THis\Z');
+      $gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' . rawurlencode(html_entity_decode($e['title'], ENT_QUOTES))
+            . '&dates=' . $dates . '&ctz=' . rawurlencode($times['tz']->getName())
+            . '&details=' . rawurlencode($link) . '&location=' . rawurlencode(html_entity_decode((string)($e['location'] ?: ($e['online_url'] ? 'Online' : '')), ENT_QUOTES));
+      $outlook = 'https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent'
+            . '&subject=' . rawurlencode(html_entity_decode($e['title'], ENT_QUOTES))
+            . ($times['all_day'] ? '&allday=true&startdt=' . $times['start']->format('Y-m-d') . '&enddt=' . $times['end']->modify('+1 day')->format('Y-m-d')
+                                 : '&allday=false&startdt=' . rawurlencode($isoUtc($times['start'])) . '&enddt=' . rawurlencode($isoUtc($times['end'])))
+            . '&body=' . rawurlencode($link) . '&location=' . rawurlencode(html_entity_decode((string)($e['location'] ?: ($e['online_url'] ? 'Online' : '')), ENT_QUOTES));
+  }
+  $canWatch = fn($v) => $v['access_level'] === 'public' || $isActiveMember;
+  $h2 = 'font-heading text-xl text-gray-900 dark:text-white mb-5';
+  $dt = 'text-sm text-gray-500'; $dd = 'mt-0.5 font-semibold text-gray-900 dark:text-white';
+?>
+<main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-24">
+  <a href="events.php<?= $isPastEv ? '?tab=past' : '' ?>" class="inline-flex items-center gap-2 py-2 text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white"><i class="fa-solid fa-arrow-left text-xs"></i> <?= $isPastEv ? 'Past events' : 'Events' ?></a>
+  <?php $fl = renderFlash(); if ($fl): ?><div class="mt-3"><?= $fl ?></div><?php endif; ?>
+
+  <header class="mt-4 max-w-4xl">
+    <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
+      <span><i class="fa-solid <?= $icon ?>"></i> <?= ucfirst($e['type']) ?></span>
+      <?php if ($phase === 'live'): ?><span class="font-semibold text-rarl-red"><i class="fa-solid fa-circle text-[7px] align-middle"></i> Happening now</span><?php endif; ?>
+      <?php if ($e['visibility'] === 'members_only'): ?><span><i class="fa-solid fa-lock"></i> Members only</span><?php endif; ?>
+      <?php if ($e['visibility'] === 'unlisted'): ?><span title="Only people with the link can see this page"><i class="fa-solid fa-link"></i> Private link</span><?php endif; ?>
+      <?php if ($mine): ?><span class="font-semibold text-green-700 dark:text-green-400"><i class="fa-solid fa-circle-check"></i> <?= $myState === 'attended' ? 'You attended' : "You're going" ?></span><?php endif; ?>
+    </p>
+    <h1 class="mt-3 font-heading text-3xl md:text-4xl leading-tight text-gray-900 dark:text-white" style="text-wrap:balance"><?= ex($e['title']) ?></h1>
+  </header>
+
+  <div class="mt-8 grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_1fr] gap-x-12 gap-y-10 items-start">
+    <?php if ($pageVideos || $cover): ?>
+    <div class="min-w-0">
+      <?php if ($pageVideos): $v = $pageVideos[0]; ?>
+      <div class="relative aspect-video rounded-2xl overflow-hidden bg-gray-900" id="recording">
+        <img src="<?= ex(youtubeThumb($v['youtube_id'])) ?>" alt="" class="absolute inset-0 w-full h-full object-cover <?= $canWatch($v) ? '' : 'opacity-30' ?>"/>
+        <?php if ($canWatch($v)): ?>
+        <button type="button" class="absolute inset-0 w-full h-full flex items-center justify-center group" data-play="<?= ex(youtubeEmbed($v['youtube_id'])) ?>" data-title="<?= ex($v['title']) ?>" aria-label="Play the recording: <?= ex($v['title']) ?>">
+          <span class="inline-flex items-center gap-3 h-14 px-6 rounded-full bg-rarl-red group-hover:bg-rarl-dark text-white font-semibold shadow-lg"><i class="fa-solid fa-play"></i> Watch the recording</span>
+        </button>
+        <?php else: ?>
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center text-white p-6">
+          <p class="font-heading text-lg">This recording is for RARL members</p>
+          <a href="<?= $isMember ? 'membership.php' : 'register.php' ?>" class="rarl-cta mt-4"><?= $isMember ? 'See my membership' : 'Join free to watch' ?></a>
+        </div>
+        <?php endif; ?>
+      </div>
+      <?php if (count($pageVideos) > 1): ?>
+      <ul class="mt-4 divide-y divide-gray-200 dark:divide-gray-800">
+        <?php foreach (array_slice($pageVideos, 1) as $v): ?><li><a href="videos.php?v=<?= (int)$v['id'] ?>" class="group flex items-center gap-3 py-3"><i class="fa-solid <?= $canWatch($v) ? 'fa-circle-play' : 'fa-lock' ?> text-rarl-red"></i><span class="font-medium text-gray-900 dark:text-white group-hover:underline underline-offset-4"><?= ex($v['title']) ?></span></a></li><?php endforeach; ?>
+      </ul>
+      <?php endif; ?>
+      <?php else: ?>
+      <img src="<?= ex($cover) ?>" alt="" class="w-full aspect-[16/9] object-cover rounded-2xl bg-gray-100 dark:bg-gray-800"/>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
+    <aside class="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24">
+      <dl class="grid sm:grid-cols-2 lg:grid-cols-1 gap-x-8 gap-y-5">
+        <div><dt class="<?= $dt ?>">When</dt><dd class="<?= $dd ?>"><?= ex(eventWhenText($e, true)) ?>
+          <?php if ($times['start'] && !$times['all_day'] && !$isPastEv): ?>
+          <span class="block font-normal text-sm text-gray-500 mt-0.5">Time zone: <?= ex(str_replace('_', ' ', $times['tz']->getName())) ?></span>
+          <span class="ev-local block font-normal text-sm text-gray-600 dark:text-gray-400" hidden data-start="<?= $isoUtc($times['start']) ?>" data-end="<?= $times['explicit_end'] ? $isoUtc($times['end']) : '' ?>" data-tz="<?= ex($times['tz']->getName()) ?>"></span>
+          <?php endif; ?></dd></div>
+        <div><dt class="<?= $dt ?>">Where</dt><dd class="<?= $dd ?>"><?= $e['location'] ? ex($e['location']) : ($e['online_url'] ? 'Online' : 'To be announced') ?><?php if ($e['online_url'] && !$isPastEv): ?><span class="block font-normal text-sm text-gray-500 mt-0.5">The join link is sent to registered people.</span><?php endif; ?></dd></div>
+        <?php if ($e['capacity'] !== null && !$isPastEv): ?>
+        <div><dt class="<?= $dt ?>">Places</dt><dd class="<?= $dd ?>"><?= $isFull ? 'Fully booked' : ((int)$e['capacity'] - $count) . ' of ' . (int)$e['capacity'] . ' left' ?></dd></div>
+        <?php endif; ?>
+      </dl>
+
+      <div class="ev-actions mt-7 flex flex-wrap items-center gap-2">
+        <?php if ($isPastEv): ?>
+          <?php if ($myCert): ?><a href="verify.php?id=<?= ex(rawurlencode($myCert)) ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-award"></i> Your certificate</a><?php endif; ?>
+          <?php if (!$pageVideos && $e['recording_url']): ?>
+            <?php if ($isActiveMember): ?><a href="<?= ex($e['recording_url']) ?>" target="_blank" rel="noopener" class="ev-btn ev-btn-primary"><i class="fa-solid fa-play"></i> Watch recording</a>
+            <?php else: ?><a href="<?= $isMember ? 'membership.php' : 'register.php' ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-lock"></i> <?= $isMember ? 'Recording for active members' : 'Join free to watch' ?></a><?php endif; ?>
+          <?php endif; ?>
+        <?php elseif (!$isActiveMember && isset($guestRegs[$id])): $gr = $guestRegs[$id]; ?>
+          <a href="<?= ex(guestManageUrl($gr, false)) ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-ticket"></i> <?= $e['online_url'] ? 'My registration' : 'My check-in pass' ?></a>
+          <?php if ($e['online_url'] && $gr['status'] === 'registered'): ?><a href="<?= ex($e['online_url']) ?>" target="_blank" rel="noopener" class="ev-btn"><i class="fa-solid fa-video"></i> Join</a><?php endif; ?>
+          <span class="text-sm text-green-700 dark:text-green-400 font-semibold"><i class="fa-solid fa-circle-check"></i> You're registered</span>
+        <?php elseif (!$isActiveMember && $e['visibility'] !== 'members_only'): ?>
+          <?php if ($isFull): ?><span class="ev-btn opacity-60 cursor-not-allowed">Fully booked</span>
+          <?php else: ?><button type="button" class="ev-btn ev-btn-primary" data-guest-open="<?= $id ?>" data-title="<?= ex($e['title']) ?>" data-when="<?= ex(eventWhenText($e)) ?>" data-k="<?= $e['visibility'] === 'unlisted' ? ex($e['share_token']) : '' ?>"><i class="fa-solid fa-check"></i> Register — free</button><?php endif; ?>
+          <?php if (!$isMember): ?><a href="login.php?next=<?= rawurlencode($linkRel) ?>" class="text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red py-2">Member? Sign in</a><?php endif; ?>
+        <?php elseif (!$isMember): ?><a href="login.php?next=<?= rawurlencode($linkRel) ?>" class="ev-btn ev-btn-primary">Sign in to register</a><a href="register.php" class="ev-btn">Join free</a>
+        <?php elseif (!$isActiveMember): ?><span class="text-sm text-amber-800 dark:text-amber-300"><i class="fa-solid fa-hourglass-half"></i> Registration opens once your membership is approved.</span>
+        <?php elseif ($mine): ?>
+          <?php if ($myState === 'registered' && !$e['online_url']): ?><button type="button" data-modal="pass-<?= $id ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-qrcode"></i> Check-in pass</button><?php endif; ?>
+          <?php if ($e['online_url']): ?><a href="<?= ex($e['online_url']) ?>" target="_blank" rel="noopener" class="ev-btn ev-btn-primary"><i class="fa-solid fa-video"></i> Join link</a><?php endif; ?>
+          <?php if ($myState === 'registered'): ?><form method="POST" data-confirm="Cancel your registration for this event?"><?= csrfField() ?><input type="hidden" name="action" value="cancel_rsvp"><input type="hidden" name="event_id" value="<?= $id ?>"><button class="ev-btn">Cancel registration</button></form><?php endif; ?>
+        <?php elseif ($isFull): ?><span class="ev-btn opacity-60 cursor-not-allowed">Fully booked</span>
+        <?php else: ?>
+          <form method="POST"><?= csrfField() ?><input type="hidden" name="action" value="rsvp"><input type="hidden" name="event_id" value="<?= $id ?>"><?= $kField ?><button class="ev-btn ev-btn-primary"><i class="fa-solid fa-check"></i> Register — free</button></form>
+        <?php endif; ?>
+        <span class="flex gap-2 basis-full">
+          <?php if (!$isPastEv && $gcal): ?>
+          <details class="ev-menu">
+            <summary class="ev-btn ev-btn-quiet" aria-label="Add to calendar"><i class="fa-regular fa-calendar-plus"></i><span class="hidden sm:inline">Calendar</span></summary>
+            <div class="ev-menu-pop" role="menu">
+              <a role="menuitem" href="<?= ex(eventIcsUrl($e)) ?>"><i class="fa-brands fa-apple"></i> Apple Calendar</a>
+              <a role="menuitem" href="<?= ex($gcal) ?>" target="_blank" rel="noopener"><i class="fa-brands fa-google"></i> Google Calendar</a>
+              <a role="menuitem" href="<?= ex($outlook) ?>" target="_blank" rel="noopener"><i class="fa-brands fa-microsoft"></i> Outlook.com</a>
+              <a role="menuitem" href="<?= ex(eventIcsUrl($e)) ?>"><i class="fa-solid fa-download"></i> Other (.ics file)</a>
+            </div>
+          </details>
+          <?php endif; ?>
+          <?php if ($e['visibility'] !== 'unlisted'): ?>
+          <a href="share.php?type=event&amp;id=<?= $id ?>" target="_blank" rel="noopener" class="ev-icon" title="Share on LinkedIn<?= $isActiveMember ? ' (counts towards your membership)' : '' ?>" aria-label="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+          <?php endif; ?>
+          <button type="button" class="ev-btn ev-btn-quiet" data-share-url="<?= ex($link) ?>" data-share-title="<?= ex($e['title']) ?>" title="<?= $e['visibility'] === 'unlisted' ? 'Private link: only share it with people who should see this event' : 'Share' ?>" aria-label="Share event"><i class="fa-solid fa-arrow-up-from-bracket"></i><span class="hidden sm:inline" data-share-label>Share</span></button>
+        </span>
+      </div>
+      <?php if ($hasCerts && !$myCert): ?><p class="mt-5 text-sm text-gray-500">Took part? Your certificate was sent to your email. <a href="verify.php" class="underline underline-offset-4 decoration-gray-300 hover:text-gray-900 dark:hover:text-white">Check a certificate</a></p><?php endif; ?>
+    </aside>
+
+    <div class="min-w-0 lg:col-start-1 space-y-14">
+      <?php if ($e['description']): ?>
+      <section><h2 class="<?= $h2 ?> !mb-3">About this event</h2>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line max-w-[68ch] break-words"><?= ex($e['description']) ?></p></section>
+      <?php endif; ?>
+      <?php if ($speakers): ?>
+      <section><h2 class="<?= $h2 ?>"><?= count($speakers) === 1 ? 'Speaker' : 'Speakers' ?></h2>
+        <div class="grid sm:grid-cols-2 gap-x-8 gap-y-7"><?php foreach ($speakers as $sp) echo speakerRowHtml($sp, $sp['page']); ?></div></section>
+      <?php endif; ?>
+      <?php if ($pageTalks): ?>
+      <section id="slides"><h2 class="<?= $h2 ?>">Slides</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-8"><?php foreach ($pageTalks as $t) echo talkCardHtml($t, false); ?></div></section>
+      <?php endif; ?>
+      <?php if ($photos): ?>
+      <section id="photos"><h2 class="<?= $h2 ?>">Photos</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><?php foreach ($photos as $i => $p): ?><button type="button" data-photo="<?= ex(eventPhotoUrl($p)) ?>" class="block aspect-[4/3] rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800" aria-label="Open photo <?= $i + 1 ?> of <?= count($photos) ?>"><img src="<?= ex(eventPhotoUrl($p, true)) ?>" alt="" loading="lazy" class="w-full h-full object-cover hover:opacity-90 transition-opacity"/></button><?php endforeach; ?></div></section>
+      <?php endif; ?>
+      <?php if ($isPastEv && !$pageVideos && !$pageTalks && !$e['recording_url']): ?><p class="text-gray-500">This event has finished. Slides and the recording are added here when they are ready.</p><?php endif; ?>
+    </div>
+  </div>
+
+  <?php if ($moreEvents): ?>
+  <section class="mt-20">
+    <div class="flex items-baseline justify-between gap-4 mb-5"><h2 class="font-heading text-xl text-gray-900 dark:text-white">More events</h2><a href="events.php" class="py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white underline underline-offset-4 decoration-gray-300">All events</a></div>
+    <ul class="divide-y divide-gray-200 dark:divide-gray-800 border-y border-gray-200 dark:border-gray-800">
+      <?php foreach ($moreEvents as $o): ?><li><a href="<?= ex(eventUrl($o, false)) ?>" class="group flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4"><span class="font-semibold text-gray-900 dark:text-white group-hover:underline underline-offset-4 decoration-1"><?= ex($o['title']) ?></span><span class="text-sm text-gray-500"><?= ex(eventWhenText($o)) ?></span></a></li><?php endforeach; ?>
+    </ul>
+  </section>
+  <?php endif; ?>
+</main>
+<?php if ($photos): ?>
+<dialog class="rarl-modal" id="photo-view" aria-label="Photos of <?= ex($e['title']) ?>" data-hash="off">
+  <div class="relative w-full h-full flex items-center justify-center p-3 sm:p-10" data-modal-close>
+    <img alt="" class="max-w-full max-h-full object-contain rounded-lg"/>
+    <button type="button" class="rarl-modal-close" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    <button type="button" class="rarl-modal-close !top-1/2 -translate-y-1/2 !end-auto start-3" data-step="-1" aria-label="Previous photo"><i class="fa-solid fa-chevron-left"></i></button>
+    <button type="button" class="rarl-modal-close !top-1/2 -translate-y-1/2" data-step="1" aria-label="Next photo"><i class="fa-solid fa-chevron-right"></i></button>
+  </div>
+</dialog>
+<?php endif; ?>
+<?php else: ?>
 <div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
 <section class="rarl-pagehead">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-7">
     <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Events &amp; Webinars</h1>
-    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">Workshops, webinars, hackathons and conferences run by RARL. Tap an event for details; your certificate arrives after you attend.</p>
+    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">Workshops, webinars, hackathons and conferences run by RARL. Open one for its details, slides and recording.</p>
     <nav class="flex gap-6 mt-5 text-sm font-semibold" aria-label="Event lists">
       <?php foreach (['upcoming' => 'Upcoming', 'past' => 'Past &amp; recordings'] as $k => $label): ?>
       <a href="events.php?tab=<?= $k ?>" <?= $tab === $k ? 'aria-current="page"' : '' ?> class="pb-3 border-b-2 <?= $tab === $k ? 'border-rarl-red text-gray-900 dark:text-white' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white' ?>"><?= $label ?></a>
@@ -364,7 +546,7 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
       $mine = in_array($myRegistrations[$id] ?? null, ['registered', 'attended'], true) || isset($guestRegs[$id]);
       $phase = eventPhase($e); $times = eventTimes($e);
       $cover = $coverUrl($e); $icon = $typeIcons[$e['type']] ?? 'fa-calendar-days'; ?>
-    <button type="button" data-modal="event-<?= $id ?>" data-type="<?= ex($e['type']) ?>" aria-haspopup="dialog"
+    <a href="<?= ex(eventUrl($e, false)) ?>" data-type="<?= ex($e['type']) ?>"
       class="group text-start rarl-panel overflow-hidden flex flex-col hover:shadow-xl hover:-translate-y-0.5 focus-visible:-translate-y-0.5 transition">
       <span class="relative block aspect-[16/9] w-full overflow-hidden bg-gray-100 dark:bg-gray-800">
         <?php if ($cover): ?><img src="<?= ex($cover) ?>" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"/>
@@ -389,17 +571,17 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
         <span class="mt-auto pt-4 flex items-center justify-between gap-3 text-sm">
           <?php if ($phase !== 'past' && $e['capacity'] !== null): ?>
           <span class="text-gray-500"><?= $isFull ? '<span class="font-semibold text-red-600">Fully booked</span>' : ((int)$e['capacity'] - $count) . ' places left' ?></span>
-          <?php elseif ($phase === 'past' && $e['recording_url']): ?><span class="text-gray-500"><i class="fa-solid fa-circle-play"></i> Recording</span>
-          <?php else: ?><span></span><?php endif; ?>
+          <?php else: ?><span class="text-gray-500"><?= implode(' · ', array_filter([isset($has['slides'][$id]) ? 'Slides' : '', isset($has['video'][$id]) || ($phase === 'past' && $e['recording_url']) ? 'Recording' : ''])) ?></span><?php endif; ?>
           <span class="font-semibold text-rarl-red">Details <i class="fa-solid fa-arrow-right text-xs"></i></span>
         </span>
       </span>
-    </button>
+    </a>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>
 </main>
 </div>
+<?php endif; ?>
 
 <?php if ($sharedState === 'locked'): $lockId = (int)$_GET['event']; ?>
 <dialog class="rarl-modal" id="event-locked" aria-labelledby="event-locked-t">
@@ -422,118 +604,6 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
   </div>
 </dialog>
 <?php endif; ?>
-
-<?php foreach ($modalEvents as $e):
-  $id = (int)$e['id']; $count = (int)($regCounts[$id] ?? 0);
-  $isFull = $e['capacity'] !== null && $count >= (int)$e['capacity'];
-  $myState = $myRegistrations[$id] ?? null; $mine = in_array($myState, ['registered', 'attended'], true);
-  $locked = $e['visibility'] === 'members_only' && !$isActiveMember;
-  $phase = eventPhase($e); $isPastEv = $phase === 'past';
-  $times = eventTimes($e);
-  $cover = $coverUrl($e); $icon = $typeIcons[$e['type']] ?? 'fa-calendar-days';
-  $link = eventUrl($e); $linkRel = eventUrl($e, false);
-  $kField = $e['visibility'] === 'unlisted' ? '<input type="hidden" name="k" value="' . ex($e['share_token']) . '">' : '';
-  $gcal = null;
-  if ($times['start']) {
-      $u = new DateTimeZone('UTC');
-      $dates = $times['all_day'] ? $times['start']->format('Ymd') . '/' . $times['end']->modify('+1 day')->format('Ymd')
-                                 : $times['start']->setTimezone($u)->format('Ymd\THis\Z') . '/' . $times['end']->setTimezone($u)->format('Ymd\THis\Z');
-      $gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' . rawurlencode(html_entity_decode($e['title'], ENT_QUOTES))
-            . '&dates=' . $dates . '&ctz=' . rawurlencode($times['tz']->getName())
-            . '&details=' . rawurlencode($link) . '&location=' . rawurlencode(html_entity_decode((string)($e['location'] ?: ($e['online_url'] ? 'Online' : '')), ENT_QUOTES));
-      $outlook = 'https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent'
-            . '&subject=' . rawurlencode(html_entity_decode($e['title'], ENT_QUOTES))
-            . ($times['all_day'] ? '&allday=true&startdt=' . $times['start']->format('Y-m-d') . '&enddt=' . $times['end']->modify('+1 day')->format('Y-m-d')
-                                 : '&allday=false&startdt=' . rawurlencode($isoUtc($times['start'])) . '&enddt=' . rawurlencode($isoUtc($times['end'])))
-            . '&body=' . rawurlencode($link) . '&location=' . rawurlencode(html_entity_decode((string)($e['location'] ?: ($e['online_url'] ? 'Online' : '')), ENT_QUOTES));
-  } ?>
-<dialog class="rarl-modal" id="event-<?= $id ?>" aria-labelledby="event-<?= $id ?>-title">
-  <div class="rarl-modal-panel" style="--modal-w:42rem">
-    <button type="button" class="rarl-modal-close" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
-    <div class="relative w-full aspect-[21/9] max-h-[38vh] bg-gray-100 dark:bg-gray-800 sm:rounded-t-[1.5rem] overflow-hidden">
-      <?php if ($cover): ?><img src="<?= ex($cover) ?>" alt="" class="absolute inset-0 w-full h-full object-cover"/>
-      <?php else: ?><i class="fa-solid <?= $icon ?> absolute inset-0 m-auto w-fit h-fit text-6xl text-rarl-red/50"></i><?php endif; ?>
-    </div>
-    <div class="p-5 sm:p-7">
-      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-        <span class="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"><i class="fa-solid <?= $icon ?>"></i> <?= ucfirst($e['type']) ?></span>
-        <?php if ($phase === 'live'): ?><span class="px-2.5 py-1 rounded-full bg-rarl-red text-white"><i class="fa-solid fa-circle text-[7px] align-middle"></i> Happening now</span><?php endif; ?>
-        <?php if ($e['visibility'] === 'members_only'): ?><span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"><i class="fa-solid fa-lock"></i> Members only</span><?php endif; ?>
-        <?php if ($e['visibility'] === 'unlisted'): ?><span class="px-2.5 py-1 rounded-full bg-violet-50 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300" title="Not listed publicly — only people with the link can see it"><i class="fa-solid fa-link"></i> Private link</span><?php endif; ?>
-        <?php if ($e['online_url']): ?><span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"><i class="fa-solid fa-wifi"></i> Online</span><?php endif; ?>
-        <?php if ($mine): ?><span class="px-2.5 py-1 rounded-full bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300"><i class="fa-solid fa-circle-check"></i> <?= $myState === 'attended' ? 'Attended' : "You're going" ?></span><?php endif; ?>
-      </div>
-      <h2 id="event-<?= $id ?>-title" class="font-heading font-bold text-2xl text-gray-900 dark:text-white leading-tight mt-3"><?= ex($e['title']) ?></h2>
-
-      <dl class="grid sm:grid-cols-2 gap-3 mt-5">
-        <div class="flex gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60"><i class="fa-regular fa-calendar text-rarl-red mt-1 w-4 text-center"></i><div><dt class="text-xs text-gray-500">When</dt>
-          <dd class="text-sm font-semibold text-gray-900 dark:text-white"><?= ex(eventWhenText($e, true)) ?>
-            <?php if ($times['start'] && !$times['all_day']): ?>
-            <span class="block font-normal text-xs text-gray-500 mt-0.5">Time zone: <?= ex(str_replace('_', ' ', $times['tz']->getName())) ?></span>
-            <span class="ev-local block font-normal text-gray-600 dark:text-gray-400" hidden data-start="<?= $isoUtc($times['start']) ?>" data-end="<?= $times['explicit_end'] ? $isoUtc($times['end']) : '' ?>" data-tz="<?= ex($times['tz']->getName()) ?>"></span>
-            <?php endif; ?>
-          </dd></div></div>
-        <div class="flex gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60"><i class="fa-solid <?= $e['location'] ? 'fa-location-dot' : 'fa-wifi' ?> text-rarl-red mt-1 w-4 text-center"></i><div><dt class="text-xs text-gray-500">Where</dt><dd class="text-sm font-semibold text-gray-900 dark:text-white"><?= $e['location'] ? ex($e['location']) : ($e['online_url'] ? 'Online — link shared with registered members' : 'To be announced') ?></dd></div></div>
-        <?php if ($e['speaker_name']): ?><div class="flex gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60"><i class="fa-solid fa-microphone text-rarl-red mt-1 w-4 text-center"></i><div><dt class="text-xs text-gray-500">Speaker</dt><dd class="text-sm font-semibold text-gray-900 dark:text-white"><?= ex($e['speaker_name']) ?></dd></div></div><?php endif; ?>
-        <?php if ($e['capacity'] !== null && !$isPastEv): ?>
-        <div class="flex gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60"><i class="fa-solid fa-users text-rarl-red mt-1 w-4 text-center"></i><div class="flex-1"><dt class="text-xs text-gray-500">Places</dt><dd class="text-sm font-semibold text-gray-900 dark:text-white"><?= $isFull ? 'Fully booked' : ((int)$e['capacity'] - $count) . ' of ' . (int)$e['capacity'] . ' left' ?>
-          <span class="block h-1.5 mt-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden" aria-hidden="true"><span class="block h-full bg-rarl-red rounded-full" style="width:<?= $e['capacity'] > 0 ? min(100, round($count / $e['capacity'] * 100)) : 0 ?>%"></span></span></dd></div></div>
-        <?php endif; ?>
-      </dl>
-
-      <?php if ($e['description']): ?>
-      <div class="mt-5"><h3 class="text-sm font-bold text-gray-900 dark:text-white">About this event</h3>
-        <p class="mt-1.5 text-[15px] leading-relaxed text-gray-700 dark:text-gray-300 whitespace-pre-line"><?= ex($e['description']) ?></p></div>
-      <?php endif; ?>
-
-      <div class="ev-actions sticky bottom-0 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 mt-6 px-5 sm:px-7 py-4 bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2">
-        <?php if ($isPastEv): ?>
-          <?php if (isset($eventTalks[$id])): ?><a href="resources.php?view=talks&amp;event=<?= $id ?>" class="ev-btn"><i class="fa-solid fa-person-chalkboard"></i> See the slides</a><?php endif; ?>
-          <?php if (!empty($eventVideos[$id]) && ($eventVideos[$id]['access_level'] === 'public' || $isActiveMember)): ?><a href="videos.php?v=<?= (int)$eventVideos[$id]['id'] ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-play"></i> Watch recording</a>
-          <?php elseif ($e['recording_url'] && $isActiveMember): ?><a href="<?= ex($e['recording_url']) ?>" target="_blank" rel="noopener" class="ev-btn ev-btn-primary"><i class="fa-solid fa-play"></i> Watch recording</a>
-          <?php elseif ($e['recording_url']): ?><a href="<?= $isMember ? 'membership.php' : 'register.php' ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-lock"></i> <?= $isMember ? 'Recording for active members' : 'Join free to watch' ?></a>
-          <?php elseif (!isset($eventTalks[$id])): ?><span class="text-sm text-gray-500">This event has finished<?= $e['recording_url'] ? '' : ' — no recording' ?>.</span><?php endif; ?>
-        <?php elseif ($locked && !$isMember): ?><a href="register.php" class="ev-btn ev-btn-primary"><i class="fa-solid fa-lock"></i> Join free to register</a><a href="login.php?next=<?= rawurlencode($linkRel) ?>" class="ev-btn">Sign in</a>
-        <?php elseif (!$isActiveMember && isset($guestRegs[$id])): $gr = $guestRegs[$id]; ?>
-          <a href="<?= ex(guestManageUrl($gr, false)) ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-ticket"></i> <?= $e['online_url'] ? 'My registration' : 'My check-in pass' ?></a>
-          <?php if ($e['online_url'] && $gr['status'] === 'registered'): ?><a href="<?= ex($e['online_url']) ?>" target="_blank" rel="noopener" class="ev-btn"><i class="fa-solid fa-video"></i> Join</a><?php endif; ?>
-          <span class="text-sm text-green-700 dark:text-green-400 font-semibold"><i class="fa-solid fa-circle-check"></i> You're registered</span>
-        <?php elseif (!$isActiveMember && $e['visibility'] !== 'members_only'): ?>
-          <?php if ($isFull): ?><span class="ev-btn opacity-60 cursor-not-allowed">Fully booked</span>
-          <?php else: ?><button type="button" class="ev-btn ev-btn-primary" data-guest-open="<?= $id ?>" data-title="<?= ex($e['title']) ?>" data-when="<?= ex(eventWhenText($e)) ?>" data-k="<?= $e['visibility'] === 'unlisted' ? ex($e['share_token']) : '' ?>"><i class="fa-solid fa-check"></i> Register — free</button><?php endif; ?>
-          <?php if (!$isMember): ?><a href="login.php?next=<?= rawurlencode($linkRel) ?>" class="text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red px-1">Member? Sign in</a><?php endif; ?>
-        <?php elseif (!$isMember): ?><a href="login.php?next=<?= rawurlencode($linkRel) ?>" class="ev-btn ev-btn-primary">Sign in to register</a><a href="register.php" class="ev-btn">Join free</a>
-        <?php elseif (!$isActiveMember): ?><span class="text-sm text-amber-800 dark:text-amber-300"><i class="fa-solid fa-hourglass-half"></i> Registration opens once your membership is approved.</span>
-        <?php elseif ($mine): ?>
-          <?php if ($myState === 'registered' && !$e['online_url']): ?><button type="button" data-modal="pass-<?= $id ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-qrcode"></i> Check-in pass</button><?php endif; ?>
-          <?php if ($e['online_url']): ?><a href="<?= ex($e['online_url']) ?>" target="_blank" rel="noopener" class="ev-btn ev-btn-primary"><i class="fa-solid fa-video"></i> Join link</a><?php endif; ?>
-          <?php if ($myState === 'registered'): ?><form method="POST" data-confirm="Cancel your registration for this event?"><?= csrfField() ?><input type="hidden" name="action" value="cancel_rsvp"><input type="hidden" name="event_id" value="<?= $id ?>"><button class="ev-btn">Cancel registration</button></form><?php endif; ?>
-        <?php elseif ($isFull): ?><span class="ev-btn opacity-60 cursor-not-allowed">Fully booked</span>
-        <?php else: ?>
-          <form method="POST"><?= csrfField() ?><input type="hidden" name="action" value="rsvp"><input type="hidden" name="event_id" value="<?= $id ?>"><?= $kField ?><button class="ev-btn ev-btn-primary"><i class="fa-solid fa-check"></i> Register — free</button></form>
-        <?php endif; ?>
-        <span class="flex gap-2 ms-auto">
-          <?php if (!$isPastEv && $gcal): ?>
-          <details class="ev-menu">
-            <summary class="ev-btn ev-btn-quiet" aria-label="Add to calendar"><i class="fa-regular fa-calendar-plus"></i><span class="hidden sm:inline">Calendar</span></summary>
-            <div class="ev-menu-pop" role="menu">
-              <a role="menuitem" href="<?= ex(eventIcsUrl($e)) ?>"><i class="fa-brands fa-apple"></i> Apple Calendar</a>
-              <a role="menuitem" href="<?= ex($gcal) ?>" target="_blank" rel="noopener"><i class="fa-brands fa-google"></i> Google Calendar</a>
-              <a role="menuitem" href="<?= ex($outlook) ?>" target="_blank" rel="noopener"><i class="fa-brands fa-microsoft"></i> Outlook.com</a>
-              <a role="menuitem" href="<?= ex(eventIcsUrl($e)) ?>"><i class="fa-solid fa-download"></i> Other (.ics file)</a>
-            </div>
-          </details>
-          <?php endif; ?>
-          <?php if ($e['visibility'] !== 'unlisted'): ?>
-          <a href="share.php?type=event&amp;id=<?= $id ?>" target="_blank" rel="noopener" class="ev-icon" title="Share on LinkedIn<?= $isActiveMember ? ' (counts towards your membership)' : '' ?>" aria-label="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
-          <?php endif; ?>
-          <button type="button" class="ev-btn ev-btn-quiet" data-share-url="<?= ex($link) ?>" data-share-title="<?= ex($e['title']) ?>" title="<?= $e['visibility'] === 'unlisted' ? 'Private link: only share it with people who should see this event' : 'Share' ?>" aria-label="Share event"><i class="fa-solid fa-arrow-up-from-bracket"></i><span class="hidden sm:inline" data-share-label>Share</span></button>
-        </span>
-      </div>
-    </div>
-  </div>
-</dialog>
-<?php endforeach; ?>
 
 <?php // ── Guest registration form: one dialog, filled in for whichever event opened it ──
 $gp = $guestPrefill; $gpv = fn($k) => ex($gp[$k] ?? '');
@@ -783,10 +853,14 @@ foreach ($modalEvents as $e) {
         'location' => $place && $online ? [$place, $online] : ($place ?: ($online ?: ['@type' => 'VirtualLocation', 'url' => eventUrl($e)])),
         'description' => $e['description'] ? mb_strimwidth($dec($e['description']), 0, 300, '…') : null,
         'image' => $img, 'isAccessibleForFree' => true,
-        'performer' => $e['speaker_name'] ? ['@type' => 'Person', 'name' => $dec($e['speaker_name'])] : null,
+        'performer' => ($shared ? array_map(fn($p) => ['@type' => 'Person', 'name' => $p['name']] + ($p['page'] ? ['url' => speakerUrl($p['slug'], true)] : []), $speakers)
+            : array_map(fn($n) => ['@type' => 'Person', 'name' => $n], array_values(speakerNames($e['speaker_name'])))) ?: null,
         'organizer' => ['@type' => 'Organization', 'name' => 'Robotics & Automation Research Lab (RARL)', 'url' => MAIN_SITE_URL],
     ], fn($v) => $v !== null);
 }
+foreach ($pageVideos as $v) if ($v['access_level'] === 'public' && $shared['visibility'] === 'public') $ld[] = [
+    '@type' => 'VideoObject', 'name' => html_entity_decode($v['title'], ENT_QUOTES), 'description' => 'Recording of ' . html_entity_decode($shared['title'], ENT_QUOTES),
+    'thumbnailUrl' => youtubeThumb($v['youtube_id']), 'uploadDate' => date(DATE_ATOM, strtotime($v['created_at'])), 'embedUrl' => youtubeEmbed($v['youtube_id'])];
 if ($ld) echo '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org', '@graph' => $ld], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . '</script>';
 ?>
 
@@ -833,7 +907,7 @@ if ($isActiveMember):
   .ev-menu{position:relative}
   .ev-menu>summary{list-style:none;cursor:pointer}
   .ev-menu>summary::-webkit-details-marker{display:none}
-  .ev-menu-pop{position:absolute;right:0;bottom:calc(100% + .5rem);min-width:14rem;padding:.35rem;border-radius:14px;background:rgba(255,255,255,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08);z-index:5;animation:evPop .16s cubic-bezier(.2,.9,.3,1.2)}
+  .ev-menu-pop{position:absolute;left:0;top:calc(100% + .5rem);min-width:14rem;padding:.35rem;border-radius:14px;background:rgba(255,255,255,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08);z-index:5;animation:evPop .16s cubic-bezier(.2,.9,.3,1.2)}
   .dark .ev-menu-pop{background:rgba(31,41,55,.96);box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.08)}
   .ev-menu-pop a{display:flex;align-items:center;gap:.7rem;min-height:44px;padding:0 .8rem;border-radius:9px;font-size:.9375rem;color:#111827}
   .dark .ev-menu-pop a{color:#f3f4f6}
@@ -893,13 +967,33 @@ if ($isActiveMember):
       try { if (navigator.share) await navigator.share({title: b.dataset.shareTitle, url: url}); else { await navigator.clipboard.writeText(url); b.innerHTML = '<i class="fa-solid fa-check text-green-600"></i><span class="hidden sm:inline">Link copied</span>'; setTimeout(function () { b.innerHTML = old; }, 1800); } } catch (e) {}
     });
   });
-  <?php if ($shared): ?>document.addEventListener('DOMContentLoaded', function () { if (document.getElementById('event-<?= (int)$shared['id'] ?>')) rarlModal.open('event-<?= (int)$shared['id'] ?>'); });<?php endif; ?>
+  // The recording loads from YouTube only when somebody plays it.
+  document.querySelectorAll('[data-play]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = b.dataset.play + '&autoplay=1'; f.title = b.dataset.title; f.className = 'absolute inset-0 w-full h-full';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+      b.parentNode.replaceChildren(f); f.focus();
+    });
+  });
+  // Photos: open one large; arrow keys, buttons or a swipe move on.
+  (function () {
+    var d = document.getElementById('photo-view'); if (!d) return;
+    var all = [].slice.call(document.querySelectorAll('[data-photo]')), img = d.querySelector('img'), at = 0, x0 = null;
+    function show(i) { at = (i + all.length) % all.length; img.src = all[at].dataset.photo; img.alt = 'Photo ' + (at + 1) + ' of ' + all.length; }
+    all.forEach(function (b, i) { b.addEventListener('click', function () { show(i); rarlModal.open('photo-view', b); }); });
+    d.querySelectorAll('[data-step]').forEach(function (b) { b.hidden = all.length < 2; b.addEventListener('click', function (e) { e.stopPropagation(); show(at + +b.dataset.step); }); });
+    img.addEventListener('click', function (e) { e.stopPropagation(); if (all.length > 1) show(at + 1); });
+    d.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+    d.addEventListener('touchstart', function (e) { x0 = e.changedTouches[0].clientX; }, {passive: true});
+    d.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1)); }, {passive: true});
+  })();
   <?php if ($sharedState === 'locked'): ?>document.addEventListener('DOMContentLoaded', function () { rarlModal.open('event-locked'); });<?php endif; ?>
   <?php if ($guestView): ?>document.addEventListener('DOMContentLoaded', function () { rarlModal.open('guest-ticket'); });<?php endif; ?>
-  // A link to an event on the other tab (e.g. a past event from the feed) switches tabs.
+  // Links from before events had their own page.
   (function () {
-    var m = location.hash.match(/^#(event|pass)-(\d+)$/), other = <?= json_encode($otherTabIds) ?>;
-    if (m && !document.getElementById('event-' + m[2]) && other.indexOf(+m[2]) > -1) location.replace('events.php?tab=<?= $tab === 'upcoming' ? 'past' : 'upcoming' ?>#' + m[1] + '-' + m[2]);
+    var m = location.hash.match(/^#(event|pass)-(\d+)$/);
+    if (m && !document.getElementById(m[0].slice(1))) location.replace('events.php?event=' + m[2] + (m[1] === 'pass' ? m[0] : ''));
   })();
 </script>
 <?= publicFooter() ?>

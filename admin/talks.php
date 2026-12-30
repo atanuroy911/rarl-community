@@ -106,6 +106,7 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
         if ($cols['title'] === '') $_SESSION['flash'] = ['type' => 'error', 'msg' => 'A talk needs a title.'];
         else {
             $pdo->prepare('UPDATE talks SET ' . implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($cols))) . ' WHERE id = ?')->execute([...array_values($cols), $id]);
+            speakerRenamed($talk['speaker_name'], $cols['speaker_name']);
             $cover = max(1, min((int)$talk['page_count'], (int)($_POST['cover_page'] ?? $talk['cover_page'])));
             if ($cover !== (int)$talk['cover_page'] && talkSetCover($talk['storage_key'], $cover)) $pdo->prepare('UPDATE talks SET cover_page = ? WHERE id = ?')->execute([$cover, $id]);
             $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Saved. The link stays the same.'];

@@ -28,7 +28,7 @@ echo htmlHead($focus ? html_entity_decode($focus['title'], ENT_QUOTES) : 'Record
   <div class="max-w-6xl mx-auto px-4 sm:px-6 py-7">
     <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Recordings</h1>
     <p class="text-sm text-gray-500 mt-1 max-w-2xl">Recordings of RARL webinars, talks and workshops.</p>
-    <nav class="rarl-tabs mt-7" aria-label="Resources"><a href="resources.php">Overview</a><a href="resources.php?view=talks">Talks &amp; slides</a><a href="videos.php" aria-current="page">Recordings</a><a href="resources.php#topics">Topics</a></nav>
+    <?= resourceTabsHtml('videos') ?>
   </div>
 </section>
 <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
@@ -68,7 +68,7 @@ echo htmlHead($focus ? html_entity_decode($focus['title'], ENT_QUOTES) : 'Record
     </div>
     <div class="p-5 sm:p-6">
       <h2 id="video-<?= (int)$v['id'] ?>-t" class="font-heading font-bold text-xl text-gray-900 dark:text-white leading-snug"><?= ex($v['title']) ?></h2>
-      <p class="text-sm text-gray-500 mt-1"><?= $v['event_title'] ? '<a class="hover:underline" href="events.php?tab=past#event-' . (int)$v['event_id'] . '">' . ex($v['event_title']) . '</a> · ' : '' ?><?= date('d M Y', strtotime($v['event_date'] ?: $v['created_at'])) ?></p>
+      <p class="text-sm text-gray-500 mt-1"><?= $v['event_title'] ? '<a class="hover:underline" href="events.php?event=' . (int)$v['event_id'] . '">' . ex($v['event_title']) . '</a> · ' : '' ?><?= date('d M Y', strtotime($v['event_date'] ?: $v['created_at'])) ?></p>
       <?php if ($v['description']): ?><p class="text-[15px] text-gray-700 dark:text-gray-300 mt-3 whitespace-pre-line"><?= ex($v['description']) ?></p><?php endif; ?>
       <div class="flex flex-wrap gap-2 mt-4">
         <a href="https://www.youtube.com/watch?v=<?= ex($v['youtube_id']) ?>" target="_blank" rel="noopener" class="h-10 px-4 inline-flex items-center gap-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:border-rarl-red hover:text-rarl-red"><i class="fa-brands fa-youtube text-red-600"></i> Open on YouTube</a>

@@ -29,4 +29,9 @@ if (mb_strlen($q) >= 2) {
         fn($t) => ['group' => 'Slides', 'icon' => 'fa-solid fa-person-chalkboard', 'href' => $t['is_published'] ? '../talk.php?s=' . rawurlencode($t['slug']) : 'talks.php',
                    'label' => $text($t['title']), 'sub' => $text($t['speaker_name']) . ($t['is_published'] ? '' : ' · hidden')]);
 }
+if (mb_strlen($q) >= 2) {
+    $want = speakerSlug($q); $n = 0;
+    foreach (speakersAll(true) as $s)
+        if ($want !== '' && str_contains($s['slug'], $want) && $n++ < 4) $items[] = ['group' => 'Speakers', 'icon' => 'fa-solid fa-microphone-lines', 'href' => 'speakers.php?edit=' . rawurlencode($s['slug']), 'label' => $s['name'], 'sub' => $s['affiliation']];
+}
 echo json_encode(['items' => $items], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);

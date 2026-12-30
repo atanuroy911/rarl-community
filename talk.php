@@ -59,8 +59,8 @@ $url = talkUrl($t);
   <div class="mt-8 grid md:grid-cols-[minmax(0,1fr)_auto] gap-6 items-start">
     <div>
       <h1 class="font-heading text-2xl md:text-3xl text-gray-900 dark:text-white" style="text-wrap:balance"><?= ex($t['title']) ?></h1>
-      <?php if ($t['speaker_name']): ?><p class="mt-3 text-gray-900 dark:text-white font-medium"><?= ex($t['speaker_name']) ?><?php if ($t['speaker_affiliation']): ?><span class="block text-sm font-normal text-gray-500"><?= ex($t['speaker_affiliation']) ?></span><?php endif; ?></p><?php endif; ?>
-      <?php if ($t['event_title']): ?><p class="mt-3 text-sm text-gray-500">Presented at <a class="underline underline-offset-4 decoration-gray-300 hover:text-gray-900 dark:hover:text-white" href="resources.php?view=talks&amp;event=<?= (int)$t['event_id'] ?>"><?= ex($t['event_title']) ?></a><?= $t['event_date'] ? ', ' . date('j F Y', strtotime($t['event_date'])) : '' ?></p><?php endif; ?>
+      <?php if ($t['speaker_name']): ?><p class="mt-3 text-gray-900 dark:text-white font-medium"><?= speakerLinksHtml($t['speaker_name']) ?><?php if ($t['speaker_affiliation']): ?><span class="block text-sm font-normal text-gray-500"><?= ex($t['speaker_affiliation']) ?></span><?php endif; ?></p><?php endif; ?>
+      <?php if ($t['event_title']): ?><p class="mt-3 text-sm text-gray-500">Presented at <a class="underline underline-offset-4 decoration-gray-300 hover:text-gray-900 dark:hover:text-white" href="<?= $t['event_active'] && ($t['event_visibility'] === 'public' || ($member && $t['event_visibility'] === 'members_only')) ? 'events.php?event=' : 'resources.php?view=talks&amp;event=' ?><?= (int)$t['event_id'] ?>"><?= ex($t['event_title']) ?></a><?= $t['event_date'] ? ', ' . date('j F Y', strtotime($t['event_date'])) : '' ?></p><?php endif; ?>
       <?php if ($t['description']): ?><p class="mt-5 text-gray-700 dark:text-gray-300 whitespace-pre-line max-w-[68ch]"><?= ex($t['description']) ?></p><?php endif; ?>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -78,14 +78,6 @@ $url = talkUrl($t);
   </section>
   <?php endif; ?>
 </main>
-<script>
-  document.querySelectorAll('[data-share]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      if (navigator.share && matchMedia('(pointer:coarse)').matches) { navigator.share({title: b.dataset.title, url: b.dataset.url}).catch(function () {}); return; }
-      var s = b.querySelector('span');
-      navigator.clipboard.writeText(b.dataset.url).then(function () { s.textContent = 'Link copied'; setTimeout(function () { s.textContent = 'Share'; }, 2000); }, function () { prompt('Copy this link', b.dataset.url); });
-    });
-  });
-</script>
+<?= shareButtonsJs() ?>
 <?= publicFooter() ?>
 </body></html>

@@ -10,8 +10,8 @@
  * a file. data-no-fast on a link switches it off for that link.
  */
 (function () {
-  var PUBLIC = /^(|index|events|community|resources|videos|publications|people|directory|partners|dashboard|membership|profile|search|register)$/;
-  var ADMIN = /^(|index|events|members|certificates|community|people|sections|talks|resources|videos|publications|newsletter|settings|partnerships|plans|standing|id-cards|templates|inbox|email-queue)$/;
+  var PUBLIC = /^(|index|events|community|resources|videos|publications|people|directory|partners|speaker|dashboard|membership|profile|search|register)$/;
+  var ADMIN = /^(|index|events|members|certificates|community|people|sections|talks|speakers|resources|videos|publications|newsletter|settings|partnerships|plans|standing|id-cards|templates|inbox|email-queue)$/;
   // Links that download a file or carry somebody's personal token.
   var SKIP_QUERY = /[?&](ics|guest|invite|k|ajax|export|qr|dl|thumb|panel|count|action|logged_out)=/;
   var KEEP_MS = 30000, HOVER_MS = 65, MAX = 2;
