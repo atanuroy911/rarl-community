@@ -572,6 +572,11 @@ function adminSidebar(string $active = ''): void {
     </script>';
 }
 
+// Forms with data-dup="<kind>" warn before the same thing is posted twice.
+function adminDuplicateScript(): string {
+    return '<script src="../assets/duplicates.js?v=' . (string)@filemtime(__DIR__ . '/../assets/duplicates.js') . '"></script>';
+}
+
 function adminWrap(callable $content, string $page = '', string $title = ''): void {
     scheduleBackgroundJobs();
     htmlAdminHead($title);
@@ -592,6 +597,7 @@ function adminWrap(callable $content, string $page = '', string $title = ''): vo
            . '<i class="fa-solid fa-database"></i><span class="flex-1">' . $n . ' database update' . ($n === 1 ? ' is' : 's are') . ' waiting. Some features may not work until ' . ($n === 1 ? 'it is' : 'they are') . ' applied.</span>'
            . '<form method="POST" action="migrate.php">' . acsrfField() . '<input type="hidden" name="action" value="apply_pending"><button class="rarl-btn rarl-btn-sm rarl-btn-dark">Apply now</button></form></div>';
     }
+    if (in_array($page, ['community', 'events', 'talks', 'videos', 'resources'], true)) echo adminDuplicateScript();
     $content();
     echo '</div></main></div>';
     adminQueuePill();

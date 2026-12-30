@@ -2,11 +2,13 @@
 # CI smoke test: serves the site with PHP's built-in server, signs in as a
 # member and as admin, and loads every page. Fails on HTTP 5xx, PHP errors or
 # warnings, or a syntax error in any inline <script> (checked with node).
+# SMOKE_PART=public|admin|flows runs one part (they can run side by side, each with its own SMOKE_PORT).
 # Usage: tests/smoke.sh   (needs php, curl, node; DB_* env set; ADMIN_PASSWORD_HASH for 'ci-admin')
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-PORT=8123
+PORT="${SMOKE_PORT:-8123}"; PART="${SMOKE_PART:-all}"
+part() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 BASE="http://127.0.0.1:$PORT"
 WORK="$(mktemp -d)"
 php -S 127.0.0.1:$PORT >"$WORK/server.log" 2>&1 &
@@ -52,30 +54,30 @@ PY
   echo "  ok   $label $path ($code)"
 }
 
-echo "Public pages"
 G="$WORK/guest.jar"
-for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=machine-learning" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
+if part public; then echo "Public pages"; for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=machine-learning" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
   check guest "$G" "$p"
-done
+done; fi
 
 echo "Member pages"
 M="$WORK/member.jar"
 curl -s -c "$M" -b "$M" -o "$WORK/login.html" "$BASE/login.php"
 TOKEN=$(grep -o 'name="csrf_token" value="[^"]*"' "$WORK/login.html" | head -1 | sed 's/.*value="//;s/"//')
 curl -s -c "$M" -b "$M" -o /dev/null --data-urlencode "csrf_token=$TOKEN" -d "email=ci@example.com&password=ci-password" "$BASE/login.php"
-for p in dashboard.php membership.php profile.php events.php community.php "share.php?type=event&id=999"; do check member "$M" "$p"; done
+if part public; then for p in dashboard.php membership.php profile.php events.php community.php "share.php?type=event&id=999"; do check member "$M" "$p"; done; else check member "$M" dashboard.php; fi
 grep -q 'Sign in\|name="password"' "$WORK/page.html" && fail "member login did not work"
 
 echo "Admin pages"
 A="$WORK/admin.jar"
 curl -s -c "$A" -b "$A" -o /dev/null -d "step=password&u=admin&p=ci-admin" "$BASE/admin/login.php"
-for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php resources.php people.php \
+if part admin; then for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php resources.php people.php \
          certificates.php "certificates.php?view=history" membership-certificates.php templates.php newsletter.php compose-email.php email-queue.php email-check.php \
          settings.php security.php partnerships.php plans.php migrate.php backup.php standing.php "standing.php?show=below" id-cards.php "id-cards.php?show=nophoto"; do
   check admin "$A" "admin/$p"
-done
+done; else check admin "$A" admin/index.php; fi
 grep -q 'name="u"' "$WORK/page.html" && fail "admin login did not work"
 
+if part flows; then
 echo "Guest event registration (events seeded by tests/ci-db.php)"
 GJ="$WORK/guest-reg.jar"
 post_guest() { # post_guest <out-file> <form fields…>: submits the registration form, follows redirects, prints the final URL
@@ -132,6 +134,13 @@ want "public cover" 200 "$(code "$BASE/slide.php?cover=ci-swarm-robotics")"
 has 'data-viewer=' "$BASE/talk.php?s=ci-members-talk" && fail "a visitor got the viewer of a members-only talk"
 has 'data-viewer=' -b "$M" "$BASE/talk.php?s=ci-members-talk" || fail "a member cannot open a members-only talk"
 has 'CI Hidden Talk' "$BASE/resources.php?view=talks" && fail "a hidden talk is listed"
+
+echo "Duplicate warnings"
+AT=$(curl -s -b "$A" "$BASE/admin/talks.php" -o "$WORK/talks.html"; grep -o 'name="acsrf" value="[^"]*"' "$WORK/talks.html" | head -1 | sed 's/.*value="//;s/"//')
+has 'CI Public Webinar' -b "$A" -d "acsrf=$AT&dup_kind=event" --data-urlencode "ev_title=CI public webinar" "$BASE/admin/duplicates.php" || fail "a duplicate event was not noticed"
+has '"matches":[]' -b "$A" -d "acsrf=$AT&dup_kind=event" --data-urlencode "ev_title=Something entirely new" "$BASE/admin/duplicates.php" || fail "a new event was called a duplicate"
+want "duplicate check without signing in" 302 "$(code -d "dup_kind=event&ev_title=x" "$BASE/admin/duplicates.php")"
+fi
 
 if grep -qE 'PHP (Fatal|Parse)' "$WORK/server.log"; then fail "server log has PHP errors:"; grep -E 'PHP (Fatal|Parse)' "$WORK/server.log" | head -5; fi
 [ "$FAILED" = 0 ] && echo "All smoke checks passed." || { echo "Smoke checks FAILED."; exit 1; }

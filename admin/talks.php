@@ -8,7 +8,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/layout.php';
 $pdo = db();
-$ready = talksReady();
+$ready = talksReady() && $pdo->query("SHOW COLUMNS FROM talks LIKE 'blog_post_id'")->fetchColumn();
 
 $fields = function (array $p): array {
     return [
@@ -38,6 +38,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
         $uploads[$key] = true;
         $out(['key' => $key]);
     }
+    if ($_POST['api'] === 'finish' && !isset($uploads[$key]) && preg_match('/^[a-f0-9]{32}$/', $key)) {
+        // The first answer got lost and the browser asked again: the talk is already there.
+        $s = $pdo->prepare('SELECT id FROM talks WHERE storage_key = ?'); $s->execute([$key]);
+        if ($id = (int)$s->fetchColumn()) $out(['ok' => true, 'id' => $id]);
+    }
     if (!isset($uploads[$key])) $out(['error' => 'This upload is no longer open. Choose the file again.'], 409);
 
     if ($_POST['api'] === 'page') {
@@ -58,7 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
         for ($n = 1; $n <= $pages; $n++) if (!is_file(talkPagePath($key, $n))) $out(['error' => "Page {$n} is missing. Try again."], 422);
         $size = $pages ? getimagesize(talkPagePath($key, 1)) : false;
         if (!$size || !is_file(talkDir($key) . '/cover.jpg')) $out(['error' => 'No pages were uploaded.'], 422);
-        $pageCols = ['storage_key' => $key, 'page_count' => $pages, 'page_width' => $size[0], 'page_height' => $size[1], 'kind' => $size[0] >= $size[1] ? 'slides' : 'document'];
+        $pageCols = ['storage_key' => $key, 'page_count' => $pages, 'page_width' => $size[0], 'page_height' => $size[1], 'kind' => $size[0] >= $size[1] ? 'slides' : 'document',
+                     'file_hash' => preg_match('/^[a-f0-9]{64}$/', (string)($_POST['file_hash'] ?? '')) ? $_POST['file_hash'] : null];
         if ($id = (int)($_POST['replace'] ?? 0)) {   // new version of an existing talk: same link, new pages
             $old = $pdo->prepare('SELECT storage_key FROM talks WHERE id = ?'); $old->execute([$id]); $oldKey = $old->fetchColumn();
             if (!$oldKey) $out(['error' => 'That talk was deleted.'], 404);
@@ -74,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
         unset($uploads[$key]);
         $out(['ok' => true, 'id' => $id]);
     }
-    if ($_POST['api'] !== 'announce') $out(['error' => 'Unknown step.'], 400);
+    $out(['error' => 'Unknown step.'], 400);
 }
 
 if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
@@ -92,23 +98,53 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
     } elseif ($action === 'delete' && $talk) {
         $pdo->prepare('DELETE FROM talks WHERE id = ?')->execute([$id]);
         talkDeleteFiles($talk['storage_key']);
-        $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Talk deleted.'];
-    } elseif ($action === 'announce') {
-        // One public update for the talks just uploaded; its link shows their covers in Updates.
+        $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Talk deleted.' . ($talk['blog_post_url'] ? ' Its blog post is still there, without slides: delete it on the blog.' : '')];
+    } elseif ($action === 'published') {
+        // Right after an upload: one post in Updates and one on the blog for everything just added.
         $ids = array_filter(array_map('intval', explode(',', (string)($_POST['ids'] ?? ''))));
         $rows = $ids ? $pdo->query(TALK_SELECT . ' WHERE t.is_published = 1 AND t.id IN (' . implode(',', $ids) . ') ORDER BY t.id')->fetchAll() : [];
-        if ($rows) {
-            $n = count($rows); $f = $rows[0]; $events = array_unique(array_column($rows, 'event_id'));
-            $link = $n === 1 ? talkUrl($f) : rtrim(SITE_URL, '/') . '/resources.php?view=talks' . (count($events) === 1 && $f['event_id'] ? '&event=' . (int)$f['event_id'] : '');
-            $title = $n === 1 ? 'Slides: ' . html_entity_decode($f['title'], ENT_QUOTES) : 'Slides from ' . (count($events) === 1 && $f['event_title'] ? html_entity_decode($f['event_title'], ENT_QUOTES) : "{$n} new talks");
-            $who = array_values(array_unique(array_filter(array_map(fn($r) => html_entity_decode((string)$r['speaker_name'], ENT_QUOTES), $rows))));
-            $body = 'Read the slides online.' . ($who ? ' ' . ($n === 1 ? 'Speaker: ' : 'Speakers: ') . implode(', ', $who) . '.' : '');
-            $pdo->prepare("INSERT INTO announcements (title, content, type, is_pinned, is_published, link_url, link_label) VALUES (?,?,'general',0,1,?,?)")
-                ->execute([mb_substr(clean($title), 0, 250), clean($body), $link, $n === 1 ? 'Read the slides' : 'See all talks']);
+        $done = []; $problem = '';
+        if ($rows && !empty($_POST['to_updates'])) {
+            $s = talksShareText($rows);
+            // Same link posted moments ago (page reloaded, or a second batch for the same event): that post already shows these talks.
+            $seen = $pdo->prepare('SELECT 1 FROM announcements WHERE link_url = ? AND is_published = 1 AND created_at > NOW() - INTERVAL 1 DAY');
+            $seen->execute([$s['link']]);
+            if (!$seen->fetchColumn()) $pdo->prepare("INSERT INTO announcements (title, content, type, is_pinned, is_published, link_url, link_label) VALUES (?,?,'general',0,1,?,?)")
+                ->execute([mb_substr(clean($s['title']), 0, 250), clean($s['body']), $s['link'], count($rows) === 1 ? 'Read the slides' : 'See all talks']);
+            $done[] = 'Updates';
         }
-        $_SESSION['flash'] = ['type' => 'success', 'msg' => $rows ? 'Published, and posted in Updates.' : 'Saved.'];
-    } elseif ($action === 'done') {
-        $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Your talks are ready.'];
+        if ($rows && !empty($_POST['to_blog'])) {
+            try {
+                $r = blogShareTalks($rows);
+                if (!empty($r['similar'])) $problem = 'Not posted on the blog: a similar post is already there. Use “Post to blog” next to the talk if you want a second one.';
+                elseif ($r) $done[] = $r['status'] === 'publish' ? 'the blog' : 'the blog (as a draft)';
+                else $problem = 'Not posted on the blog: members-only talks stay on this site.';
+            } catch (RuntimeException $e) { $problem = 'The blog post failed: ' . $e->getMessage() . ' Try again with “Post to blog” next to the talk.'; }
+        }
+        $msg = $rows ? 'Your talks are in Resources' . ($done ? ', and posted in ' . implode(' and on ', $done) : '') . '.' : 'Saved.';
+        $_SESSION['flash'] = ['type' => $problem ? 'error' : 'success', 'msg' => trim("$msg $problem")];
+    } elseif ($action === 'blog_post') {
+        $s = $pdo->prepare(TALK_SELECT . ' WHERE t.id = ?'); $s->execute([$id]);
+        try {
+            $r = ($row = $s->fetch()) ? blogShareTalks([$row], true) : null;
+            $_SESSION['flash'] = $r ? ['type' => 'success', 'msg' => $r['existing'] ? 'It was already on the blog. Linked to that post.' : ($r['status'] === 'publish' ? 'Posted on the blog.' : 'Saved on the blog as a draft.')]
+                                    : ['type' => 'error', 'msg' => 'Only visible, public talks that are not on the blog yet can be posted.'];
+        } catch (RuntimeException $e) { $_SESSION['flash'] = ['type' => 'error', 'msg' => $e->getMessage()]; }
+    } elseif ($action === 'blog_save') {
+        $c = blogConfig();
+        try {
+            if (!$c || trim((string)($_POST['blog_pass'] ?? '')) !== '') {
+                blogConnect((string)($_POST['blog_url'] ?? ''), (string)($_POST['blog_user'] ?? ''), (string)($_POST['blog_pass'] ?? ''));
+                $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Blog connected. New talks can now be posted there.'];
+            } else {
+                $cat = (int)($_POST['blog_category'] ?? 0);
+                blogSave(['status' => ($_POST['blog_status'] ?? '') === 'draft' ? 'draft' : 'publish', 'category' => isset($c['categories'][$cat]) ? $cat : 0] + $c);
+                $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Blog settings saved.'];
+            }
+        } catch (RuntimeException $e) { $_SESSION['flash'] = ['type' => 'error', 'msg' => $e->getMessage()]; header('Location: talks.php?blog=1'); exit; }
+    } elseif ($action === 'blog_disconnect') {
+        $pdo->prepare("DELETE FROM settings WHERE `key` = 'blog_share'")->execute();
+        $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Blog disconnected. Posts already there stay.'];
     }
     header('Location: talks.php'); exit;
 }
@@ -117,7 +153,9 @@ $talks  = $ready ? $pdo->query(TALK_SELECT . ' ORDER BY t.created_at DESC, t.id 
 $events = $pdo->query('SELECT id, title, event_date FROM events ORDER BY event_date IS NULL, event_date DESC LIMIT 100')->fetchAll();
 $topics = $pdo->query('SELECT id, name FROM resource_categories ORDER BY display_order, name')->fetchAll();
 
-adminWrap(function () use ($talks, $events, $topics, $ready) {
+$blog = $ready ? blogConfig() : null;
+
+adminWrap(function () use ($talks, $events, $topics, $ready, $blog) {
     adminFlash();
     $eventSel = function (string $id) use ($events) { ?><select id="<?= $id ?>" name="event_id" class="rarl-input"><option value="">None</option><?php foreach ($events as $e): ?><option value="<?= (int)$e['id'] ?>"><?= ex($e['title']) ?><?= $e['event_date'] ? ', ' . date('d M Y', strtotime($e['event_date'])) : '' ?></option><?php endforeach; ?></select><?php };
     $topicSel = function (string $id) use ($topics) { ?><select id="<?= $id ?>" name="category_id" class="rarl-input"><option value="">None</option><?php foreach ($topics as $c): ?><option value="<?= (int)$c['id'] ?>"><?= ex($c['name']) ?></option><?php endforeach; ?></select><?php };
@@ -140,7 +178,10 @@ adminWrap(function () use ($talks, $events, $topics, $ready) {
 </style>
 <div class="rarl-page-head">
   <div><h1>Talks &amp; slides</h1><p>Presentations people can read on the website but not download or copy. Each gets its own link.</p></div>
-  <a href="../resources.php?view=talks" target="_blank" class="rarl-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> View page</a>
+  <div class="flex flex-wrap gap-2">
+    <?php if ($ready): ?><button type="button" class="rarl-btn" data-amodal="blog-modal"><i class="fa-brands fa-wordpress"></i> <?= $blog ? 'Blog settings' : 'Connect the blog' ?></button><?php endif; ?>
+    <a href="../resources.php?view=talks" target="_blank" class="rarl-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> View page</a>
+  </div>
 </div>
 <?php if (!$ready): ?><div class="rarl-card p-5 text-sm">Run the pending database update first (Database page).</div><?php return; endif; ?>
 
@@ -162,12 +203,15 @@ adminWrap(function () use ($talks, $events, $topics, $ready) {
   </div>
   <div id="tk-rows"></div>
   <div class="p-4 sm:p-5 border-t border-[color:var(--border)] flex flex-wrap items-center gap-4">
-    <label class="flex items-center gap-2 text-sm me-auto"><input type="checkbox" role="switch" id="tk-announce" checked class="rarl-switch"> Also post in Updates</label>
+    <div class="flex flex-wrap gap-x-6 gap-y-3 text-sm me-auto">
+      <label class="flex items-center gap-2"><input type="checkbox" role="switch" id="tk-updates" checked class="rarl-switch"> Post in Updates</label>
+      <?php if ($blog): ?><label class="flex items-center gap-2"><input type="checkbox" role="switch" id="tk-blog" checked class="rarl-switch"> <?= $blog['status'] === 'draft' ? 'Draft a post on' : 'Post on' ?> <?= ex(blogHost($blog)) ?></label><?php endif; ?>
+    </div>
     <span id="tk-status" class="text-sm text-[color:var(--muted-fg)]" role="status"></span>
     <button type="submit" class="rarl-btn rarl-btn-primary" id="tk-publish" disabled>Publish</button>
   </div>
 </form>
-<form id="tk-done" method="POST" hidden><?= acsrfField() ?><input type="hidden" name="action" value="done"><input type="hidden" name="ids"></form>
+<form id="tk-done" method="POST" hidden><?= acsrfField() ?><input type="hidden" name="action" value="published"><input type="hidden" name="ids"><input type="hidden" name="to_updates"><input type="hidden" name="to_blog"></form>
 <input type="file" id="tk-replace" accept=".pdf,application/pdf" hidden>
 
 <?php if ($talks): ?>
@@ -183,6 +227,8 @@ adminWrap(function () use ($talks, $events, $topics, $ready) {
       <div class="flex flex-wrap items-center gap-1 mt-2">
         <button type="button" class="rarl-btn rarl-btn-sm" data-copy="<?= ex(talkUrl($t)) ?>"><i class="fa-solid fa-link"></i> <span>Copy link</span></button>
         <button type="button" class="rarl-btn rarl-btn-sm" data-copy="<?= htmlspecialchars(talkEmbedCode($t), ENT_QUOTES) ?>" title="Paste into a Custom HTML block on rarl-lab.com"><i class="fa-solid fa-code"></i> <span>Copy blog embed</span></button>
+        <?php if ($t['blog_post_url']): ?><a href="<?= ex($t['blog_post_url']) ?>" target="_blank" rel="noopener" class="rarl-btn rarl-btn-sm"><i class="fa-brands fa-wordpress"></i> On the blog</a>
+        <?php elseif ($blog && $t['is_published'] && $t['access_level'] === 'public'): ?><form method="POST" data-confirm="Post “<?= ex($t['title']) ?>” on <?= ex(blogHost($blog)) ?>?" data-confirm-ok="Post"><?= acsrfField() ?><input type="hidden" name="action" value="blog_post"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="rarl-btn rarl-btn-sm"><i class="fa-brands fa-wordpress"></i> Post to blog</button></form><?php endif; ?>
         <button type="button" class="rarl-btn rarl-btn-sm" data-amodal="tk-modal" data-edit='<?= ex(json_encode(['id' => (int)$t['id'], 'title' => html_entity_decode($t['title'], ENT_QUOTES), 'speaker_name' => html_entity_decode((string)$t['speaker_name'], ENT_QUOTES), 'speaker_affiliation' => html_entity_decode((string)$t['speaker_affiliation'], ENT_QUOTES), 'description' => html_entity_decode((string)$t['description'], ENT_QUOTES), 'event_id' => $t['event_id'], 'category_id' => $t['category_id'], 'members_only' => $t['access_level'] === 'member', 'watermark' => (bool)$t['watermark'], 'hidden' => !$t['is_published']], JSON_HEX_APOS)) ?>'><i class="fa-solid fa-pen"></i> Edit</button>
         <button type="button" class="rarl-icon-btn" data-replace="<?= (int)$t['id'] ?>" title="Upload a new version (the link stays the same)"><i class="fa-solid fa-arrows-rotate"></i></button>
         <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="rarl-icon-btn" title="<?= $t['is_published'] ? 'Hide' : 'Show' ?>" data-no-loading><i class="fa-solid <?= $t['is_published'] ? 'fa-eye-slash' : 'fa-eye' ?>"></i></button></form>
@@ -208,6 +254,24 @@ adminWrap(function () use ($talks, $events, $topics, $ready) {
   <div><label class="rarl-label" for="e-de">Short summary</label><textarea id="e-de" name="description" rows="4" class="rarl-input"></textarea></div>
   <?php $switches(); ?>
 <?php adminModalClose('Save', '', true); ?>
+
+<?php adminModalOpen('blog-modal', $blog ? 'Blog settings' : 'Connect the blog', $blog ? 'New talks are posted on ' . ex(blogHost($blog)) . ' as ' . ex($blog['user']) . '.' : 'New talks are then posted on the main website by themselves, with the slides inside the post.', ['form' => true, 'width' => '520px', 'autoopen' => !empty($_GET['blog'])]); ?>
+  <input type="hidden" name="action" value="blog_save">
+  <?php if ($blog): ?>
+  <div><label class="rarl-label" for="b-status">New talks are</label><select id="b-status" name="blog_status" class="rarl-input"><option value="publish">Published on the blog straight away</option><option value="draft" <?= $blog['status'] === 'draft' ? 'selected' : '' ?>>Saved as a draft for you to check</option></select></div>
+  <div><label class="rarl-label" for="b-cat">Blog category</label><select id="b-cat" name="blog_category" class="rarl-input"><option value="0">Blog default</option><?php foreach ($blog['categories'] as $cid => $cn): ?><option value="<?= (int)$cid ?>" <?= (int)$cid === (int)$blog['category'] ? 'selected' : '' ?>><?= ex($cn) ?></option><?php endforeach; ?></select></div>
+  <?php else: ?>
+  <ol class="text-sm list-decimal ps-5 space-y-1 text-[color:var(--muted-fg)]">
+    <li>In WordPress, open Wordfence, All Options, and turn off “Disable WordPress application passwords”.</li>
+    <li>Open Users, Profile, Application Passwords. Add one named “RARL Community” and copy it.</li>
+    <li>Paste it below. This is not your WordPress login password, and you can revoke it there at any time.</li>
+  </ol>
+  <div><label class="rarl-label" for="b-url">Blog address</label><input id="b-url" name="blog_url" required class="rarl-input" value="https://rarl-lab.com"></div>
+  <div><label class="rarl-label" for="b-user">WordPress username</label><input id="b-user" name="blog_user" required autocomplete="off" class="rarl-input"><p class="text-xs text-[color:var(--muted-fg)] mt-1">An Editor or Administrator account.</p></div>
+  <div><label class="rarl-label" for="b-pass">Application password</label><input id="b-pass" name="blog_pass" type="password" required autocomplete="new-password" class="rarl-input"></div>
+  <?php endif; ?>
+<?php adminModalClose($blog ? 'Save' : 'Connect', $blog ? '<button type="submit" form="blog-off" class="rarl-btn">Disconnect</button>' : '', true); ?>
+<form id="blog-off" method="POST" data-confirm="Disconnect the blog? Posts already there stay." data-confirm-ok="Disconnect"><?= acsrfField() ?><input type="hidden" name="action" value="blog_disconnect"></form>
 
 <script type="module">
 const CSRF = <?= json_encode($GLOBALS['acsrf']) ?>, MAX = <?= TALK_MAX_PAGES ?>;
@@ -235,6 +299,22 @@ const jpeg = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new 
 function shrink(src, w) {
   const c = document.createElement('canvas'); c.width = Math.min(w, src.width); c.height = Math.round(src.height * c.width / src.width);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c;
+}
+
+// Fingerprint of the file, to notice the same PDF under another name. Needs https; skipped without it.
+async function fingerprint(file) {
+  try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return ''; }
+}
+const field = (it, n) => $('[data-f=' + n + ']', it.el).value.trim();
+async function checkDuplicates(it) {
+  const turn = it.turn = (it.turn || 0) + 1;
+  const found = await rarlDuplicates('talk', {title: field(it, 'title'), speaker_name: field(it, 'speaker_name'), file_hash: it.hash}, CSRF);
+  if (turn !== it.turn) return;
+  const twin = it.hash && items.find(o => o !== it && !o.gone && o.hash === it.hash && items.indexOf(o) < items.indexOf(it));
+  if (twin) found.unshift({title: field(twin, 'title') || twin.file.name, where: 'this list', date: '', link: '#tk-form', why: 'The same PDF'});
+  it.dup = found;
+  $('.rarl-dup', it.el)?.remove();
+  if (found.length) $('.min-w-0', it.el).append(rarlDuplicateNote(found));
 }
 
 // PDF → page pictures → server. onPage(done, total, firstPageCanvas)
@@ -292,6 +372,8 @@ function add(file) {
   const note = $('[data-note]', el), bar = $('.tk-prog i', el);
   $('button', el).onclick = () => { it.gone = true; if (it.key) api('cancel', {key: it.key}).catch(() => {}); items = items.filter(x => x !== it); el.remove(); refresh(); };
   rows.append(el); refresh();
+  it.checked = fingerprint(file).then(h => { it.hash = h; return checkDuplicates(it); });
+  el.addEventListener('change', e => { if (/^(title|speaker_name)$/.test(e.target.dataset.f)) it.checked = checkDuplicates(it); });
   // One file at a time keeps memory use low on long lists.
   queue = queue.then(async () => {
     if (it.gone) return;
@@ -314,16 +396,20 @@ form.addEventListener('submit', async e => {
   const blank = todo.find(i => !$('[data-f=title]', i.el).value.trim());
   if (blank) { $('[data-f=title]', blank.el).focus(); statusEl.textContent = 'Every talk needs a title.'; return; }
   saving = true; refresh();
+  await Promise.all(todo.map(i => i.checked));
+  const dup = todo.flatMap(i => (i.dup || []).slice(0, 1));
+  if (dup.length && !await rarlDuplicateAsk(dup, 'Publish anyway')) { saving = false; refresh(); return; }
   const shared = Object.fromEntries(new FormData(form));
   try {
     for (const i of todo) {
       const f = Object.fromEntries([...i.el.querySelectorAll('[data-f]')].map(x => [x.dataset.f, x.value]));
-      i.id = (await api('finish', {...shared, ...f, key: i.key, pages: i.pages})).id; i.saved = true;
+      i.id = (await api('finish', {...shared, ...f, key: i.key, pages: i.pages, file_hash: i.hash})).id; i.saved = true;
     }
   } catch (err) { saving = false; refresh(); statusEl.textContent = err.message; return; }
   const done = $('#tk-done'); window.onbeforeunload = null; saving = 'leaving';
   done.elements.namedItem('ids').value = items.filter(i => i.saved).map(i => i.id).join(',');
-  if ($('#tk-announce').checked && !form.hidden_.checked) done.elements.namedItem('action').value = 'announce';
+  const on = id => $(id)?.checked && !form.hidden_.checked ? '1' : '';
+  done.elements.namedItem('to_updates').value = on('#tk-updates'); done.elements.namedItem('to_blog').value = on('#tk-blog');
   done.submit();
 });
 window.addEventListener('beforeunload', e => { if (saving !== 'leaving' && items.some(i => !i.saved && i.state !== 'failed')) e.preventDefault(); });
@@ -346,7 +432,7 @@ rep.onchange = async () => {
   const info = $('[data-row="' + repId + '"] [data-info]');
   try {
     const r = await convert(file, (n, t) => info.textContent = 'New version: page ' + n + ' of ' + t);
-    await api('finish', {key: r.key, pages: r.pages, replace: repId}); location.reload();
+    await api('finish', {key: r.key, pages: r.pages, file_hash: await fingerprint(file), replace: repId}); location.reload();
   } catch (e) { info.textContent = e.message; info.style.color = '#b91c1c'; }
 };
 </script>

@@ -184,7 +184,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
 
 <?php if ($tab === 'publish'): ?>
 <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
-  <form method="POST" enctype="multipart/form-data" class="rarl-card p-6 space-y-4">
+  <form method="POST" enctype="multipart/form-data" class="rarl-card p-6 space-y-4" data-dup="post">
     <?= acsrfField() ?><input type="hidden" name="action" value="add_feed_post">
     <div>
       <h2 class="rarl-card-title">Post a team update</h2>
@@ -214,7 +214,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
 
 <?php elseif ($tab === 'announcements'): ?>
 <dialog class="rarl-amodal" id="ann-modal" aria-labelledby="ann-modal-t" style="--modal-w:600px"<?= ($edit || !empty($_GET['new'])) ? ' data-autoopen' : '' ?>>
-  <form method="POST" class="rarl-amodal-form" id="ann-form">
+  <form method="POST" class="rarl-amodal-form" id="ann-form" data-dup="announcement">
     <?= acsrfField() ?><input type="hidden" name="action" value="save_announcement"><input type="hidden" name="ann_id" value="<?= (int)($edit['id'] ?? 0) ?>">
     <div class="rarl-amodal-head"><div class="flex-1 min-w-0"><h2 id="ann-modal-t"><?= $edit ? 'Edit announcement' : 'New announcement' ?></h2><p>Shown on every member's Home feed and the Updates page.</p></div>
       <button type="button" class="rarl-icon-btn" data-amodal-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>

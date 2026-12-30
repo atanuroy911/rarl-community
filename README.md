@@ -21,6 +21,19 @@ pipeline, first-run database setup, and admin security.
 3. Log into `/admin/` — if the database is empty, you'll land on a first-run setup screen
    that creates all tables and seeds defaults with one click.
 
+## Duplicate warnings
+
+`libs/DuplicateCheck.php` compares a new event, announcement, team update, talk, video or
+resource with what is already on the site (title, link, message, or the PDF itself). Admin
+forms opt in with `data-dup="<kind>"`; the warning never blocks. Member papers waiting for
+approval show the same warning in Admin → Research.
+
+## Sharing talks on the blog
+
+Admin → Talks & slides → Connect the blog. Uses the WordPress REST API with an application
+password (Wordfence must allow those), stored encrypted in `settings`. New public talks are then posted with
+the viewer embedded. See `libs/BlogShare.php`.
+
 ## Talks & slides (view-only)
 
 Admin → Talks & slides turns PDFs into page pictures in the browser and uploads only

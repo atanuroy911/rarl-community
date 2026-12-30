@@ -78,7 +78,7 @@ adminWrap(function () use ($videos, $events, $ready) {
 </div>
 <?php endif; ?>
 
-<?php adminModalOpen('video-modal', '<span data-t-new>Add a video</span><span data-t-edit hidden>Edit video</span>', 'Paste the link from YouTube\'s Share button. Live-stream links work too.', ['form' => true, 'width' => '560px']); ?>
+<?php adminModalOpen('video-modal', '<span data-t-new>Add a video</span><span data-t-edit hidden>Edit video</span>', 'Paste the link from YouTube\'s Share button. Live-stream links work too.', ['form' => true, 'form_attrs' => 'data-dup="video"', 'width' => '560px']); ?>
   <input type="hidden" name="action" value="save"><input type="hidden" name="id" value="">
   <div><label class="rarl-label" for="v-url">YouTube link <span class="text-rarl-red">*</span></label><input id="v-url" name="url" required class="rarl-input" placeholder="https://youtu.be/…"/></div>
   <img id="v-thumb" alt="" class="hidden w-full aspect-video object-cover rounded-[var(--radius)] bg-black"/>

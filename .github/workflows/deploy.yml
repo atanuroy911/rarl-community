@@ -65,6 +65,9 @@ jobs:
           export ADMIN_PASSWORD_HASH="$(php -r 'echo password_hash("ci-admin", PASSWORD_DEFAULT);')"
           bash tests/smoke.sh
 
+      - name: Duplicate warnings and blog sharing
+        run: php tests/features.php
+
   deploy:
     needs: checks
     if: github.event_name != 'pull_request'

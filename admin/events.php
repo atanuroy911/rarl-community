@@ -355,7 +355,7 @@ adminWrap(function() use ($events, $all, $counts, $tab, $q, $editId, $shareId, $
 
 <div class="rarl-drawer-backdrop" id="ev-bg"></div>
 <aside class="rarl-drawer" id="ev-drawer" style="--modal-w:680px" aria-labelledby="ev-form-title">
-  <form method="POST" enctype="multipart/form-data" class="flex flex-col h-full" id="ev-form" novalidate>
+  <form method="POST" enctype="multipart/form-data" class="flex flex-col h-full" id="ev-form" novalidate data-dup="event">
     <?= acsrfField() ?><input type="hidden" name="action" value="save_event"><input type="hidden" name="ev_id" value=""><input type="hidden" name="return_tab" value="<?= ex($tab) ?>">
     <div class="px-5 py-4 border-b border-[color:var(--border)] flex items-center gap-3 bg-white">
       <button type="button" class="ev-textbtn" data-ev-close>Cancel</button>

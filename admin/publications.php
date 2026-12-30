@@ -76,6 +76,9 @@ adminWrap(function () use ($rows, $tab, $counts, $ready) {
         <h2 class="font-semibold text-base mt-1"><a href="<?= ex($p['url']) ?>" target="_blank" rel="noopener" class="hover:underline"><?= ex($p['title']) ?> <i class="fa-solid fa-arrow-up-right-from-square text-xs text-[color:var(--muted-fg)]"></i></a></h2>
         <?php if ($p['authors']): ?><p class="text-sm text-[color:var(--muted-fg)]"><?= ex($p['authors']) ?></p><?php endif; ?>
         <div class="text-sm mt-2 flex items-center gap-2"><?= memberAvatarHtml($p['avatar_path'], (string)$name, 'w-6 h-6 text-[10px]') ?> <a href="members.php#member-<?= (int)$p['member_id'] ?>" class="font-medium hover:underline"><?= ex($name) ?></a><?php if ($p['doi']): ?> <span class="font-mono text-xs text-[color:var(--muted-fg)]">· DOI <?= ex($p['doi']) ?></span><?php endif; ?></div>
+        <?php if ($tab === 'pending') foreach (array_slice(findDuplicates('publication', ['title' => $p['title'], 'url' => $p['url'], 'doi' => $p['doi']], (int)$p['id']), 0, 2) as $m): ?>
+        <p class="text-sm mt-2 px-3 py-2 rounded-lg bg-amber-50 text-amber-900"><strong>May already be listed:</strong> <a class="underline" href="<?= ex($m['link']) ?>" target="_blank"><?= ex($m['title']) ?></a> in <?= ex($m['where']) ?>. <?= ex($m['why']) ?>.</p>
+        <?php endforeach; ?>
         <?php if ($tab === 'rejected' && $p['admin_note']): ?><p class="text-sm mt-2 text-[color:var(--muted-fg)]"><i class="fa-regular fa-comment"></i> <?= ex($p['admin_note']) ?></p><?php endif; ?>
       </div>
       <div class="flex flex-wrap items-center gap-2">

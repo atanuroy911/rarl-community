@@ -196,7 +196,7 @@ adminWrap(function() use ($categories, $resources, $catCounts) {
 </div>
 <?php endif; ?>
 
-<?php adminModalOpen('res-modal', '<span data-title-new>Add a resource</span><span data-title-edit hidden>Edit resource</span>', 'Appears on the Resources page and in members\' Home feed.', ['form' => true, 'width' => '600px']); ?>
+<?php adminModalOpen('res-modal', '<span data-title-new>Add a resource</span><span data-title-edit hidden>Edit resource</span>', 'Appears on the Resources page and in members\' Home feed.', ['form' => true, 'form_attrs' => 'data-dup="resource"', 'width' => '600px']); ?>
   <input type="hidden" name="action" value="add_resource"><input type="hidden" name="res_id" value="">
   <?php $resField(); ?>
 <?php adminModalClose('Save resource', '', true); ?>
