@@ -13,9 +13,10 @@ $stat = fn(string $key, string $sql) => ($o = setting($key, '')) !== '' ? $o : (
 $stats = array_filter([
     'members'       => $stat('stat_members_override', 'SELECT COUNT(*) FROM members WHERE status = "active"'),
     'countries'     => setting('stat_countries', '31'),
-    'research labs' => $stat('stat_labs_override', 'SELECT COUNT(*) FROM members WHERE type = "lab" AND status = "active"'),
+    'research labs' => $labs = $stat('stat_labs_override', 'SELECT COUNT(*) FROM members WHERE type = "lab" AND status = "active"'),
     'certificates issued' => $stat('stat_certs_override', 'SELECT COUNT(*) FROM certificates'),
 ]);
+if ($labs === '1') $stats = array_combine(array_map(fn($k) => $k === 'research labs' ? 'research lab' : $k, array_keys($stats)), $stats);
 $upcoming = $pdo->query('SELECT * FROM events WHERE is_active = 1 AND ' . eventListableSql(false) . ' AND ' . eventNotOverSql() . ' ORDER BY event_date IS NULL, starts_at_utc ASC LIMIT 3')->fetchAll();
 $talks = talksList(['limit' => 3]);
 

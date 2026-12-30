@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $pdo->prepare("INSERT INTO certificate_templates (name,type,background_path,config,page_width_mm,page_height_mm) VALUES (?,?,?,?,?,?)")
             ->execute([$name, $type, $filename, '[]', $pw, $ph]);
-        $_SESSION['flash'] = ['type'=>'success','msg'=>'Template created — now place your fields.'];
+        $_SESSION['flash'] = ['type'=>'success','msg'=>'Design added. Now place the name and other details on it.'];
         header('Location: templates.php?edit=' . $pdo->lastInsertId()); exit;
     }
 
@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($t = $s->fetch()) {
             $pdo->prepare("INSERT INTO certificate_templates (name,type,background_path,config,page_width_mm,page_height_mm) VALUES (?,?,?,?,?,?)")
                 ->execute([$t['name'] . ' (copy)', $t['type'], $t['background_path'], $t['config'], $t['page_width_mm'], $t['page_height_mm']]);
-            $_SESSION['flash'] = ['type'=>'success','msg'=>'Template duplicated.'];
+            $_SESSION['flash'] = ['type'=>'success','msg'=>'Design copied.'];
             header('Location: templates.php?edit=' . $pdo->lastInsertId()); exit;
         }
         header('Location: templates.php'); exit;
@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($type) {
             $pdo->prepare("UPDATE certificate_templates SET is_default = 0 WHERE type = ?")->execute([$type]);
             $pdo->prepare("UPDATE certificate_templates SET is_default = 1 WHERE id = ?")->execute([$id]);
-            $_SESSION['flash'] = ['type'=>'success','msg'=>'Set as default ' . ($TYPE_LABELS[$type] ?? $type) . ' template.'];
+            $_SESSION['flash'] = ['type'=>'success','msg'=>$type === 'certificate' ? 'This design is now picked first.' : 'Every member now gets this design.'];
         }
         header('Location: ' . (!empty($_POST['return_edit']) ? 'templates.php?edit=' . $id : 'templates.php')); exit;
     }
@@ -137,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $still = $pdo->prepare("SELECT COUNT(*) FROM certificate_templates WHERE background_path = ?"); $still->execute([$bg]);
             if (!(int)$still->fetchColumn()) @unlink(UPLOADS_PATH . '/templates/' . basename($bg));
         }
-        $_SESSION['flash'] = ['type'=>'success','msg'=>'Template deleted.'];
+        $_SESSION['flash'] = ['type'=>'success','msg'=>'Design deleted.'];
         header('Location: templates.php'); exit;
     }
 }
@@ -158,19 +158,20 @@ adminWrap(function() use ($templates, $edit, $usage, $FIELD_KEYS, $TYPE_LABELS, 
     if (!$edit):
       $counts = array_count_values(array_column($templates, 'type'));
 ?>
-<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+<?= certTabs('designs') ?>
+<div class="rarl-page-head">
   <div>
-    <h1 class="text-2xl font-black text-gray-900 mb-1">Templates</h1>
-    <p class="text-gray-500 text-sm">Design the certificates and ID cards members receive. What you see in the designer is exactly what gets generated.</p>
+    <h1>Designs</h1>
+    <p>How your certificates and ID cards look. Open one to change its wording, names or signatures.</p>
   </div>
   <div class="flex gap-2">
-    <button type="button" onclick="document.getElementById('premade').showModal()" class="px-4 py-2.5 bg-white border border-gray-300 hover:border-gray-500 text-gray-800 font-semibold text-sm rounded-xl"><i class="fa-solid fa-swatchbook"></i> Premade designs</button>
+    <button type="button" onclick="document.getElementById('premade').showModal()" class="px-4 py-2.5 bg-white border border-gray-300 hover:border-gray-500 text-gray-800 font-semibold text-sm rounded-xl"><i class="fa-solid fa-swatchbook"></i> Ready-made designs</button>
     <button type="button" onclick="document.getElementById('new-tpl').showModal()" class="px-4 py-2.5 bg-rarl-red hover:bg-rarl-dark text-white font-semibold text-sm rounded-xl shadow-sm"><i class="fa-solid fa-plus"></i> Upload your own</button>
   </div>
 </div>
 
 <dialog id="premade" class="rarl-amodal" style="--modal-w:980px" aria-labelledby="premade-t">
-  <div class="rarl-amodal-head"><div class="flex-1"><h2 id="premade-t">Premade designs</h2><p>Ready-to-use RARL designs. Add one, then edit its wording, signers and colours in the designer.</p></div>
+  <div class="rarl-amodal-head"><div class="flex-1"><h2 id="premade-t">Ready-made designs</h2><p>Ready-to-use RARL designs. Add one, then edit its wording, signers and colours in the designer.</p></div>
     <button type="button" class="rarl-icon-btn" data-amodal-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
   <div class="rarl-amodal-body">
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -191,61 +192,43 @@ adminWrap(function() use ($templates, $edit, $usage, $FIELD_KEYS, $TYPE_LABELS, 
   </div>
 </dialog>
 
-<div class="flex flex-wrap gap-2 mb-5" id="tpl-tabs">
-  <?php foreach (['all' => 'All'] + $TYPE_LABELS as $k => $label): $n = $k === 'all' ? count($templates) : ($counts[$k] ?? 0); ?>
-  <button type="button" data-tab="<?= $k ?>" class="tpl-tab px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors <?= $k === 'all' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400' ?>"><?= ex($label) ?> <span class="opacity-60"><?= $n ?></span></button>
-  <?php endforeach; ?>
-</div>
-
 <?php if (empty($templates)): ?>
 <div class="bg-white border-2 border-dashed border-gray-200 rounded-2xl p-12 text-center">
   <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rarl-red/10 text-rarl-red flex items-center justify-center text-2xl"><i class="fa-solid fa-pen-ruler"></i></div>
-  <p class="font-heading font-bold text-gray-800">No templates yet</p>
-  <p class="text-sm text-gray-500 mt-1 mb-4">Upload your certificate or ID card artwork, then drag fields onto it.</p>
-  <button type="button" onclick="document.getElementById('new-tpl').showModal()" class="px-4 py-2 bg-rarl-red text-white text-sm font-semibold rounded-xl">Create your first template</button>
+  <p class="font-heading font-bold text-gray-800">No designs yet</p>
+  <p class="text-sm text-gray-500 mt-1 mb-4">Start from a ready-made RARL design, or upload your own artwork.</p>
+  <button type="button" onclick="document.getElementById('premade').showModal()" class="px-4 py-2 bg-rarl-red text-white text-sm font-semibold rounded-xl">See ready-made designs</button>
 </div>
 <?php else: ?>
-<div class="flex items-center justify-end gap-3 mb-3 text-sm text-gray-600">
-  <label for="tpl-size" class="flex items-center gap-2"><i class="fa-solid fa-image text-xs"></i> Thumbnail size</label>
-  <input type="range" id="tpl-size" min="180" max="560" step="20" value="320" class="w-40 accent-rarl-red">
-  <i class="fa-solid fa-image text-lg"></i>
-</div>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  const r = document.getElementById('tpl-size'), g = document.getElementById('tpl-grid');
-  if (!r || !g) return;
-  try { const v = localStorage.getItem('rarl_tpl_size'); if (v) r.value = v; } catch (e) {}
-  const set = () => { g.style.setProperty('--tpl-w', r.value + 'px'); try { localStorage.setItem('rarl_tpl_size', r.value); } catch (e) {} };
-  r.addEventListener('input', set); set();
-});
-</script>
-<div class="grid gap-5" id="tpl-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--tpl-w,320px)),1fr))">
-  <?php foreach ($templates as $t): $nFields = count(json_decode($t['config'] ?: '[]', true) ?: []); $used = $usage[(int)$t['id']] ?? 0; ?>
+<?php foreach (['certificate' => ['Event certificates', 'You pick one each time you make certificates. The one marked “First choice” is picked for you.'],
+    'membership' => ['Membership certificates', 'Every member gets the one marked “In use”.'], 'id_card' => ['ID cards', 'Every member card uses the one marked “In use”.']] as $type => [$heading, $explain]):
+  $group = array_filter($templates, fn($t) => $t['type'] === $type); $inUse = $type === 'certificate' ? 'First choice' : 'In use'; ?>
+<section class="mb-10">
+<h2 class="font-heading font-semibold text-lg text-gray-900"><?= $heading ?></h2>
+<p class="text-sm text-gray-600 mt-0.5 mb-4"><?= $explain ?><?php if (!$group): ?> <b>None yet</b>, so a plain built-in layout is used.<?php endif; ?></p>
+<div class="grid gap-5" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))">
+  <?php foreach ($group as $t): $nFields = count(json_decode($t['config'] ?: '[]', true) ?: []); $used = $usage[(int)$t['id']] ?? 0; ?>
   <div class="tpl-card group bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col" data-type="<?= ex($t['type']) ?>">
     <a href="templates.php?edit=<?= $t['id'] ?>" class="block relative bg-[repeating-conic-gradient(#f3f4f6_0_25%,#fff_0_50%)] bg-[length:16px_16px] p-4">
       <div class="mx-auto pointer-events-none" style="max-width:<?= $t['page_width_mm'] >= $t['page_height_mm'] ? '100%' : '55%' ?>">
         <?= renderTemplateHtml($t, templateSampleData($t['type'])) ?>
       </div>
-      <span class="absolute inset-0 bg-gray-900/0 group-hover:bg-gray-900/40 transition-colors flex items-center justify-center">
-        <span class="opacity-0 group-hover:opacity-100 transition-opacity px-4 py-2 bg-white rounded-xl text-sm font-semibold text-gray-900 shadow"><i class="fa-solid fa-pen-ruler"></i> Open designer</span>
-      </span>
     </a>
     <div class="p-4 flex-1 flex flex-col">
       <div class="flex items-start gap-2 mb-1">
         <p class="font-semibold text-sm text-gray-900 flex-1 min-w-0 truncate" title="<?= ex($t['name']) ?>"><?= ex($t['name']) ?></p>
-        <?php if ($t['is_default']): ?><span class="text-[10px] font-bold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full flex-shrink-0"><i class="fa-solid fa-star"></i> Default</span><?php endif; ?>
+        <?php if ($t['is_default']): ?><span class="text-[10px] font-bold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full flex-shrink-0"><i class="fa-solid fa-check"></i> <?= $inUse ?></span><?php endif; ?>
       </div>
-      <p class="text-xs text-gray-500"><?= ex($TYPE_LABELS[$t['type']] ?? $t['type']) ?> · <?= rtrim(rtrim(number_format((float)$t['page_width_mm'], 1), '0'), '.') ?>×<?= rtrim(rtrim(number_format((float)$t['page_height_mm'], 1), '0'), '.') ?> mm</p>
-      <p class="text-xs text-gray-400 mt-0.5"><?= $nFields ?> field<?= $nFields === 1 ? '' : 's' ?><?= $used ? " · used by {$used} certificate" . ($used === 1 ? '' : 's') : '' ?><?= $nFields === 0 ? ' · <span class="text-amber-600 font-semibold">needs fields</span>' : '' ?></p>
+      <p class="text-xs text-gray-500"><?= $nFields === 0 ? '<span class="text-amber-700 font-semibold">Nothing placed on it yet</span>' : ($used ? 'On ' . number_format($used) . ' certificate' . ($used === 1 ? '' : 's') : 'Not used yet') ?></p>
       <div class="flex flex-wrap gap-1.5 mt-auto pt-3">
-        <a href="templates.php?edit=<?= $t['id'] ?>" class="px-3 py-1.5 text-xs font-semibold bg-gray-900 text-white rounded-lg hover:bg-gray-700">Design</a>
+        <a href="templates.php?edit=<?= $t['id'] ?>" class="px-3 py-1.5 text-xs font-semibold bg-gray-900 text-white rounded-lg hover:bg-gray-700">Edit</a>
         <a href="preview-template.php?id=<?= $t['id'] ?>" class="px-3 py-1.5 text-xs font-semibold bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"><i class="fa-solid fa-eye"></i> Preview</a>
         <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="duplicate_template"><input type="hidden" name="template_id" value="<?= $t['id'] ?>">
           <button type="submit" class="px-3 py-1.5 text-xs font-semibold bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200" title="Duplicate"><i class="fa-solid fa-copy"></i></button>
         </form>
         <?php if (!$t['is_default']): ?>
         <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="set_default"><input type="hidden" name="template_id" value="<?= $t['id'] ?>">
-          <button type="submit" class="px-3 py-1.5 text-xs font-semibold bg-green-50 text-green-700 rounded-lg hover:bg-green-100" title="Use this template by default">Set default</button>
+          <button type="submit" class="px-3 py-1.5 text-xs font-semibold bg-green-50 text-green-700 rounded-lg hover:bg-green-100" title="<?= $type === 'certificate' ? 'Pick this one first when making certificates' : 'Give every member this one' ?>"><?= $type === 'certificate' ? 'Make first choice' : 'Use this one' ?></button>
         </form>
         <?php endif; ?>
         <form method="POST" class="ml-auto" data-confirm="Delete “<?= ex($t['name']) ?>”? This cannot be undone." data-confirm-ok="Delete"><?= acsrfField() ?><input type="hidden" name="action" value="delete_template"><input type="hidden" name="template_id" value="<?= $t['id'] ?>">
@@ -256,13 +239,15 @@ document.addEventListener('DOMContentLoaded', function () {
   </div>
   <?php endforeach; ?>
 </div>
+</section>
+<?php endforeach; ?>
 <?php endif; ?>
 
 <dialog id="new-tpl" class="rarl-dialog w-full max-w-2xl">
   <form method="POST" enctype="multipart/form-data" class="p-6" id="new-tpl-form">
     <?= acsrfField() ?><input type="hidden" name="action" value="create_template">
     <div class="flex items-center justify-between mb-5">
-      <h2 class="font-heading font-bold text-lg text-gray-900">New template</h2>
+      <h2 class="font-heading font-bold text-lg text-gray-900">Upload your own design</h2>
       <button type="button" onclick="this.closest('dialog').close()" class="w-8 h-8 rounded-lg text-gray-400 hover:bg-gray-100" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -319,13 +304,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 (function() {
-  const tabs = document.querySelectorAll('.tpl-tab');
-  tabs.forEach(tab => tab.addEventListener('click', () => {
-    tabs.forEach(t => t.className = t.className.replace('bg-gray-900 text-white border-gray-900', 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'));
-    tab.className = tab.className.replace('bg-white text-gray-600 border-gray-200 hover:border-gray-400', 'bg-gray-900 text-white border-gray-900');
-    document.querySelectorAll('.tpl-card').forEach(c => c.classList.toggle('hidden', tab.dataset.tab !== 'all' && c.dataset.type !== tab.dataset.tab));
-  }));
-
   const PRESETS = <?= json_encode(array_map(fn($p) => [$p[1], $p[2]], $SIZE_PRESETS)) ?>;
   const sizeSel = document.getElementById('size-select');
   const hint = document.getElementById('size-hint');
@@ -373,6 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
   ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('border-rarl-red','bg-rarl-red/5'); }));
   drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; showFile(input.files[0]); } });
   if (location.hash === '#new') document.getElementById('new-tpl').showModal();
+  if (location.hash === '#premade') document.getElementById('premade').showModal();
 })();
 </script>
 
@@ -385,6 +364,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <style>
   .tpl-shell{display:grid;grid-template-columns:1fr;gap:1rem}
   @media (min-width:1200px){.tpl-shell{grid-template-columns:240px minmax(0,1fr) 280px;height:calc(100vh - 150px)}.tpl-shell>aside{overflow-y:auto}}
+  @media (min-width:1200px){body.tpl-simple .tpl-shell{grid-template-columns:320px minmax(0,1fr) 280px}}
   .tpl-panel{background:#fff;border:1px solid #e5e7eb;border-radius:1rem;box-shadow:0 1px 2px rgba(0,0,0,.04)}
   .tpl-h{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#6b7280}
   .tpl-btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;height:32px;min-width:32px;padding:0 .55rem;border-radius:.6rem;font-size:12px;font-weight:600;color:#374151}
@@ -438,28 +418,36 @@ document.addEventListener('DOMContentLoaded', function () {
   #ctx hr{margin:3px 0;border-color:#f3f4f6}
 </style>
 
+<link rel="stylesheet" href="../assets/cert-make.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/cert-make.css') ?>"/>
 <!-- Top bar -->
 <div class="flex flex-wrap items-center gap-2 mb-3">
-  <a href="templates.php" class="tpl-btn bg-white border border-gray-200" title="Back to templates"><i class="fa-solid fa-arrow-left"></i></a>
+  <?php $toMake = ($_GET['back'] ?? '') === 'make'; ?>
+  <a href="<?= $toMake ? 'certificates.php' : 'templates.php' ?>" class="tpl-btn bg-white border border-gray-200"><i class="fa-solid fa-arrow-left"></i> <?= $toMake ? 'Back to making certificates' : 'Designs' ?></a>
   <div class="min-w-0 flex-1 flex items-center gap-2">
     <input id="tpl-name" value="<?= ex($edit['name']) ?>" class="font-heading font-black text-lg text-gray-900 bg-transparent border border-transparent hover:border-gray-300 focus:border-rarl-red focus:bg-white rounded-lg px-2 py-0.5 min-w-0 w-full max-w-md focus:outline-none" aria-label="Template name"/>
-    <span class="hidden sm:inline text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap"><?= ex($TYPE_LABELS[$edit['type']] ?? $edit['type']) ?> · <?= (float)$edit['page_width_mm'] ?>×<?= (float)$edit['page_height_mm'] ?>mm</span>
-    <?php if ($edit['is_default']): ?><span class="hidden sm:inline text-[10px] font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">Default</span><?php endif; ?>
+    <span data-adv class="hidden sm:inline text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap"><?= ex($TYPE_LABELS[$edit['type']] ?? $edit['type']) ?> · <?= (float)$edit['page_width_mm'] ?>×<?= (float)$edit['page_height_mm'] ?>mm</span>
+    <?php if ($edit['is_default']): ?><span class="hidden sm:inline text-[10px] font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full whitespace-nowrap"><?= $edit['type'] === 'certificate' ? 'First choice' : 'In use' ?></span><?php endif; ?>
   </div>
   <span id="save-state" class="text-xs text-gray-400 mr-1"><i class="fa-solid fa-check"></i> All changes saved</span>
   <?php if (!$edit['is_default']): ?>
   <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="set_default"><input type="hidden" name="return_edit" value="1"><input type="hidden" name="template_id" value="<?= $edit['id'] ?>">
-    <button type="submit" class="tpl-btn bg-white border border-gray-200" title="Make this the template used by default"><i class="fa-regular fa-star"></i><span class="hidden lg:inline">Set default</span></button>
+    <button type="submit" class="tpl-btn bg-white border border-gray-200" ><?= $edit['type'] === 'certificate' ? 'Make first choice' : 'Use this one' ?></button>
   </form>
   <?php endif; ?>
-  <button type="button" id="btn-test-pdf" class="tpl-btn bg-white border border-gray-200" title="Generate a real PDF from the current (unsaved) layout"><i class="fa-solid fa-file-pdf"></i><span class="hidden lg:inline">Test PDF</span></button>
+  <button type="button" id="btn-test-pdf" class="tpl-btn bg-white border border-gray-200" title="Generate a real PDF from the current (unsaved) layout"><i class="fa-solid fa-file-pdf"></i><span class="hidden lg:inline">See the PDF</span></button>
+  <button type="button" id="btn-adv" class="tpl-btn bg-white border border-gray-200" aria-pressed="false">Layout tools</button>
   <button type="button" id="btn-save" class="tpl-btn !text-white bg-rarl-red hover:!bg-rarl-dark px-4" title="Save (Ctrl+S)"><i class="fa-solid fa-floppy-disk"></i> Save</button>
 </div>
 
 <div class="tpl-shell">
   <!-- Left: elements + layers -->
   <aside class="space-y-3">
-    <div class="tpl-panel p-3">
+    <div class="tpl-panel p-4">
+      <h2 class="font-semibold text-gray-900 mb-1">Wording</h2>
+      <p class="text-xs text-gray-600 mb-3">Type here and the design changes. Names, dates and numbers in {brackets} are filled in for each person.</p>
+      <div class="tpl-words" id="words"></div>
+    </div>
+    <div class="tpl-panel p-3" data-adv>
       <p class="tpl-h mb-2 px-1">Add element</p>
       <div class="space-y-0.5" id="add-list">
         <?php foreach ($keys as $k => $label):
@@ -472,11 +460,11 @@ document.addEventListener('DOMContentLoaded', function () {
         <input type="file" id="field-image-upload" accept=".jpg,.jpeg,.png,.webp" class="hidden" data-no-chip/>
       </div>
     </div>
-    <div class="tpl-panel p-3">
+    <div class="tpl-panel p-3" data-adv>
       <div class="flex items-center justify-between mb-1 px-1"><p class="tpl-h">Layers</p><span class="text-[10px] text-gray-400">top first</span></div>
       <div id="layers" class="space-y-0.5"></div>
     </div>
-    <div class="tpl-panel p-3">
+    <div class="tpl-panel p-3" data-adv>
       <div class="flex items-center justify-between mb-2 px-1">
         <p class="tpl-h">Sample data</p>
         <button type="button" id="btn-long-name" class="text-[10px] font-semibold text-rarl-red hover:underline" title="Check that long names still fit">Test long name</button>
@@ -491,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Centre: canvas -->
   <section class="flex flex-col min-w-0 min-h-[480px]">
-    <div class="tpl-panel px-2 py-1.5 mb-2 flex flex-wrap items-center gap-0.5">
+    <div class="tpl-panel px-2 py-1.5 mb-2 flex flex-wrap items-center gap-0.5" data-adv>
       <button type="button" class="tpl-btn" id="btn-undo" title="Undo (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button>
       <button type="button" class="tpl-btn" id="btn-redo" title="Redo (Ctrl+Shift+Z)"><i class="fa-solid fa-rotate-right"></i></button>
       <span class="w-px h-5 bg-gray-200 mx-1"></span>
@@ -529,7 +517,7 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
       </div>
     </div>
-    <div class="flex items-center justify-between text-[11px] text-gray-400 mt-1.5 px-1">
+    <div class="flex items-center justify-between text-[11px] text-gray-400 mt-1.5 px-1" data-adv>
       <span id="cursor-pos">—</span>
       <span class="hidden md:inline">Drag to move · Shift-click to multi-select · Arrows nudge (Shift = 5 mm) · Right-click for more</span>
     </div>
@@ -541,7 +529,7 @@ document.addEventListener('DOMContentLoaded', function () {
       <p class="tpl-h mb-2">Properties</p>
       <div class="text-center py-6">
         <div class="w-11 h-11 mx-auto rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-lg mb-2"><i class="fa-solid fa-arrow-pointer"></i></div>
-        <p class="text-xs text-gray-500">Select an element on the canvas or in Layers to edit it.</p>
+        <p class="text-xs text-gray-500">Click anything on the design to change its font, size or colour, or drag it to move it.</p>
       </div>
       <div class="border-t border-gray-100 pt-3 mt-1 space-y-1.5 text-xs text-gray-600" id="checklist"></div>
     </div>
@@ -786,8 +774,37 @@ function render() {
       canvas.appendChild(h);
     });
   }
-  renderGrid(); renderLayers(); renderProps(); renderChecklist();
+  renderWords(); renderGrid(); renderLayers(); renderProps(); renderChecklist();
   document.querySelectorAll('#add-list [data-add]').forEach(b => b.querySelector('.used')?.classList.toggle('hidden', !fields.some(f => f.key === b.dataset.add)));
+}
+
+// Every sentence on the design as a plain text box. Lines that say the same
+// thing (a signature and the printed name under it) are edited together.
+function renderWords() {
+  const W = $('words'), groups = [];
+  fields.filter(f => f.key === 'custom_text').forEach(f => {
+    const g = groups.find(x => x.text === (f.text || '')); g ? g.ids.push(f._id) : groups.push({text: f.text || '', ids: [f._id]});
+  });
+  const sig = groups.map(g => g.ids.join('.')).join('|');
+  if (W.dataset.sig === sig) { groups.forEach((g, i) => { const t = W.children[i].firstElementChild; if (t !== document.activeElement) t.value = g.text; }); return; }
+  if (W.contains(document.activeElement)) return;   // keep the box being typed in; regrouped when it loses focus
+  W.dataset.sig = sig; W.textContent = '';
+  if (!groups.length) { W.innerHTML = '<small>No sentences on this design yet. Use Layout tools to add text.</small>'; return; }
+  groups.forEach(g => {
+    const l = document.createElement('label'), t = document.createElement('textarea');
+    t.value = g.text; t.rows = Math.min(7, Math.ceil((g.text.length || 1) / 25)); t.setAttribute('aria-label', 'Wording: ' + g.text.slice(0, 40));
+    t.addEventListener('focus', () => { sel = [...g.ids]; render(); });
+    t.addEventListener('input', () => { g.ids.map(byId).filter(Boolean).forEach(f => f.text = t.value); render(); syncDirty(); });
+    t.addEventListener('change', commit);
+    t.addEventListener('blur', () => setTimeout(renderWords));
+    l.appendChild(t); W.appendChild(l);
+  });
+}
+{
+  const set = on => { document.body.classList.toggle('tpl-simple', !on); $('btn-adv').classList.toggle('on', on); $('btn-adv').setAttribute('aria-pressed', on); try { localStorage.setItem('rarl-tpl-adv', on ? '1' : ''); } catch (e) {} };
+  let on = !fields.length; try { on = on || localStorage.getItem('rarl-tpl-adv') === '1'; } catch (e) {}
+  set(on);
+  $('btn-adv').addEventListener('click', () => { set(document.body.classList.contains('tpl-simple')); dispatchEvent(new Event('resize')); });
 }
 
 function renderGrid() {

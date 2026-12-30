@@ -66,6 +66,7 @@ adminWrap(function () use ($templates, $default, $stats, $sample, $real, $recent
     $autoregen = membershipCertAutoRegen();
     $input = 'w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red';
 ?>
+<?= certTabs('membership') ?>
 <div class="rarl-page-head">
   <div>
     <h1>Membership certificates</h1>

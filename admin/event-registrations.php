@@ -147,6 +147,7 @@ adminWrap(function() use ($event, $rows, $all, $counts, $tab, $isPast, $eventId,
     <button type="button" class="rarl-btn rarl-btn-primary" id="btn-checkin"><i class="fa-solid fa-clipboard-check"></i> Check-in mode</button>
     <button type="button" class="rarl-btn" onclick="document.getElementById('add-dlg').showModal()"><i class="fa-solid fa-user-plus"></i> Add attendee</button>
     <button type="button" class="rarl-btn" data-copy="<?= ex($emails) ?>" <?= $emails ? '' : 'disabled' ?>><i class="fa-solid fa-copy"></i> Copy emails</button>
+    <a href="certificates.php?for=<?= $eventId ?>" class="rarl-btn"><i class="fa-solid fa-award"></i> Certificates</a>
     <a href="event-registrations.php?event=<?= $eventId ?>&export=csv" class="rarl-btn"><i class="fa-solid fa-download"></i> CSV</a>
     <a href="events.php?share=<?= $eventId ?>" class="rarl-btn" title="Link, QR code and social sharing"><i class="fa-solid fa-arrow-up-from-bracket"></i> Share</a>
   </div>

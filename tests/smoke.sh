@@ -44,7 +44,7 @@ import re, sys, os
 html = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 os.makedirs(sys.argv[2], exist_ok=True)
 for f in os.listdir(sys.argv[2]): os.remove(os.path.join(sys.argv[2], f))
-for i, m in enumerate(re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/ld\+json")(?![^>]*type="text/tailwindcss")[^>]*>(.*?)</script>', html, re.S | re.I)):
+for i, m in enumerate(re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")(?![^>]*type="text/tailwindcss")[^>]*>(.*?)</script>', html, re.S | re.I)):
     open(os.path.join(sys.argv[2], f'{i}.js'), 'w', encoding='utf-8').write(m.group(1))
 PY
   for js in "$WORK"/js/*.js; do
@@ -152,6 +152,22 @@ want "inbox without signing in" 302 "$(code "$BASE/admin/inbox-api.php?do=list&b
 want "inbox request without its token" 403 "$(code -b "$A" -d "do=list&box=1" "$BASE/admin/inbox-api.php")"
 has 'ci@example.com' -b "$A" -d "acsrf=$AT&do=people&q=ci" "$BASE/admin/inbox-api.php" || fail "the inbox does not suggest members"
 want "a mailbox that is not connected" 404 "$(code -b "$A" -d "acsrf=$AT&do=list&box=999" "$BASE/admin/inbox-api.php")"
+
+echo "Certificates"
+CERT="$BASE/admin/certificates.php"
+want "an event's people without signing in" 302 "$(code "$CERT?action=people&event=1")"
+# Only people registered for the event are listed; being a RARL member is not enough.
+curl -s -b "$A" "$CERT?action=people&event=1" | grep -o '"event":\[.*\],"members"' > "$WORK/people" || fail "the event's people did not load"
+grep -q 'ada' "$WORK/people" && ! grep -q '"ci@example.com"' "$WORK/people" && echo "  ok   only the event's own people are listed" || fail "the certificate list is not the event's own people: $(head -c 300 "$WORK/people")"
+make() { curl -s -b "$A" --data-urlencode "acsrf=$1" -d "action=issue_people&event_id=1&template_id=0" --data-urlencode 'people=[{"name":"Zoe \"Z\" Quinn","email":"zoe@example.com"},{"name":"","email":"x@example.com"}]' "$CERT"; }
+make "$AT" | grep -q '"issued":1,"duplicate":0,"invalid":1' && echo "  ok   a certificate is made, an empty name is refused" || fail "making a certificate"
+make "$AT" | grep -q '"issued":0,"duplicate":1' && echo "  ok   nobody gets two" || fail "a second certificate was made for the same person"
+make wrong | grep -q '"ok":false' && echo "  ok   refused without the security token" || fail "certificates made without a security token"
+
+echo "Pages fetched before the click"
+curl -s -b "$A" -o /dev/null --data-urlencode "acsrf=$AT" -d "action=add_person&name=" "$BASE/admin/people.php"
+curl -s -b "$A" -o /dev/null -H 'Sec-Purpose: prefetch' "$BASE/admin/people.php"
+has 'A name is required' -b "$A" "$BASE/admin/people.php" || fail "an early fetch used up a message meant for the admin"
 fi
 
 if grep -qE 'PHP (Fatal|Parse)' "$WORK/server.log"; then fail "server log has PHP errors:"; grep -E 'PHP (Fatal|Parse)' "$WORK/server.log" | head -5; fi

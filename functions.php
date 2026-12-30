@@ -49,6 +49,36 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     unset($rarlHttps);
 }
 
+// ── Pages fetched before the click (assets/fast-nav.js) ────
+// The visitor has not opened this page yet, so it must not use up anything
+// meant to be seen once (messages, form drafts). New session values, such as a
+// first CSRF token, are kept; everything else goes back to how it was.
+function isEarlyFetch(): bool {
+    return str_contains($_SERVER['HTTP_SEC_PURPOSE'] ?? '', 'prefetch') || isset($_SERVER['HTTP_X_RARL_EARLY']);
+}
+if (PHP_SAPI !== 'cli' && isEarlyFetch()) register_shutdown_function(function () {
+    if (session_status() !== PHP_SESSION_ACTIVE) return;
+    $now = $_SESSION;
+    session_reset();
+    $_SESSION += $now;
+});
+
+// Early fetching plus a soft cross-fade between pages: the header and menus
+// stay still while the content changes.
+function fastNavHtml(string $base = ''): string {
+    return '<style>
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+      ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+      [data-stay=header] { view-transition-name: site-header; }
+      [data-stay=tabs] { view-transition-name: site-tabs; }
+      @media (min-width: 768px) { [data-stay=sidebar] { view-transition-name: admin-sidebar; } }
+      ::view-transition-group(site-header), ::view-transition-group(site-tabs), ::view-transition-group(admin-sidebar) { animation-duration: .01s; z-index: 2; }
+    }
+    </style>
+    <script src="' . $base . 'assets/fast-nav.js?v=' . (int)@filemtime(__DIR__ . '/assets/fast-nav.js') . '" data-root="' . ($base ?: './') . '" defer></script>';
+}
+
 // ── PDO Singleton ──────────────────────────────────────────
 function db(): PDO {
     static $pdo = null;
@@ -902,7 +932,7 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     $faUrl      = FONTAWESOME_CDN_URL;
     $sizeCss    = rarlFontSizeCss() . rarlA11yCss() . rarlAppleCss();
     $formJs     = rarlFormFrictionJs() . rarlAppleJs();
-    $langJs     = languageHeadJs();
+    $langJs     = languageHeadJs() . fastNavHtml();
     $brandRedHex = BRAND_RED;
     return <<<HTML
 <!DOCTYPE html>
@@ -2861,14 +2891,14 @@ HTML;
     $burgerCls = $isLoggedIn ? 'hidden' : 'md:hidden';
     $viewAs = viewAsBannerHtml();
     $tabBarHtml = $isLoggedIn
-        ? '<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]" aria-label="Primary">' . $tabBar . '</nav>'
+        ? '<nav data-stay="tabs" class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]" aria-label="Primary">' . $tabBar . '</nav>'
           . '<style>@media(max-width:767px){body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}}</style>'
         : '';
 
     return <<<HTML
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-white focus:text-gray-900 focus:rounded-lg focus:shadow">Skip to content</a>
 {$viewAs}{$banner}
-<header class="sticky top-0 z-40 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200/70 dark:border-gray-800">
+<header data-stay="header" class="sticky top-0 z-40 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200/70 dark:border-gray-800">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-2">
     <a href="{$homeHref}" class="flex items-center gap-2.5 flex-shrink-0 me-auto" aria-label="RARL home">
       <img src="{$mark}" alt="" class="w-8 h-8 rounded-lg object-contain"/>

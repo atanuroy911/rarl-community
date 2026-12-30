@@ -10,55 +10,37 @@ $pdo    = db();
 $events = $pdo->query("SELECT * FROM events WHERE is_active = 1 ORDER BY event_date DESC")->fetchAll();
 const CERT_PER_PAGE = 50;
 
-// ── JSON endpoint: member count preview for "All Members" tab ──
-if (($_GET['action'] ?? '') === 'member_count_preview') {
-    $eventId    = (int)($_GET['event_id'] ?? 0);
-    $memberType = in_array($_GET['member_type'] ?? '', ['individual','lab'], true) ? $_GET['member_type'] : '';
-    $whereType  = $memberType ? "AND m.type = '" . $memberType . "'" : '';
-    $already    = 0;
-    if ($eventId) {
-        $s = $pdo->prepare("SELECT COUNT(*) FROM certificates c
-            JOIN members m ON m.email = c.recipient_email
-            WHERE c.event_id = ? AND m.status = 'active' AND m.email_verified_at IS NOT NULL AND m.email NOT LIKE '%@rarl.internal' {$whereType}");
-        $s->execute([$eventId]);
-        $already = (int)$s->fetchColumn();
+// ── People for one event (registrations and guests), who already has a
+// certificate for it, and RARL members to look up by name ──
+if (($_GET['action'] ?? '') === 'people') {
+    $eventId = (int)($_GET['event'] ?? 0);
+    $plain = fn($v) => trim(html_entity_decode((string)$v, ENT_QUOTES, 'UTF-8'));
+    $nameSql = "CASE WHEN m.type = 'individual' THEN COALESCE(NULLIF(TRIM(m.full_name),''), m.email)
+                     ELSE COALESCE(NULLIF(TRIM(m.lab_name),''), NULLIF(TRIM(m.pi_name),''), m.email) END";
+    $q = function (string $sql) use ($pdo, $eventId) { $s = $pdo->prepare($sql); $s->execute([$eventId]); return $s->fetchAll(); };
+    $people = [];
+    // A guest who is also registered as a member is listed once; having attended wins.
+    foreach (array_merge(
+        $q("SELECT {$nameSql} AS name, m.email, r.status, 0 AS guest FROM event_registrations r JOIN members m ON m.id = r.member_id WHERE r.event_id = ? AND r.status <> 'cancelled' AND m.email NOT LIKE '%@rarl.internal'"),
+        $q("SELECT full_name AS name, email, status, 1 AS guest FROM event_guest_registrations WHERE event_id = ? AND status <> 'cancelled'")
+    ) as $r) {
+        $k = strtolower($r['email']);
+        if (isset($people[$k])) { if ($r['status'] === 'attended') $people[$k]['status'] = 'attended'; continue; }
+        $people[$k] = ['name' => properName($plain($r['name'])), 'email' => $k, 'status' => $r['status'], 'guest' => (bool)$r['guest']];
     }
-    $t = $pdo->prepare("SELECT COUNT(*) FROM members m WHERE m.status = 'active' AND m.email_verified_at IS NOT NULL AND m.email NOT LIKE '%@rarl.internal' {$whereType}");
-    $t->execute();
-    $total = (int)$t->fetchColumn();
+    $rank = ['attended' => 0, 'registered' => 1, 'no_show' => 2];
+    uasort($people, fn($a, $b) => [$rank[$a['status']] ?? 3, mb_strtolower($a['name'])] <=> [$rank[$b['status']] ?? 3, mb_strtolower($b['name'])]);
+    $members = $pdo->query("SELECT {$nameSql} AS name, m.email FROM members m WHERE m.status = 'active' AND m.email_verified_at IS NOT NULL AND m.email NOT LIKE '%@rarl.internal' ORDER BY name")->fetchAll();
     header('Content-Type: application/json');
-    echo json_encode(['total' => $total, 'already' => $already, 'new' => max(0, $total - $already)]);
+    echo json_encode(['event' => array_values($people), 'members' => array_map(fn($m) => ['name' => properName($plain($m['name'])), 'email' => $m['email']], $members),
+        'has' => array_map('strtolower', array_values(array_unique(array_column($q('SELECT recipient_email FROM certificates WHERE event_id = ?'), 'recipient_email'))))]);
     exit;
 }
 
-// ── JSON endpoint: eligible members for the "Choose people" picker ──
-if (($_GET['action'] ?? '') === 'member_list') {
-    $eventId = (int)($_GET['event_id'] ?? 0);
-    $s = $pdo->prepare("SELECT m.id, m.email, m.type,
-            CASE WHEN m.type='individual' THEN COALESCE(NULLIF(TRIM(m.full_name),''), m.email)
-                 ELSE COALESCE(NULLIF(TRIM(m.lab_name),''), NULLIF(TRIM(m.pi_name),''), m.email) END AS name,
-            EXISTS(SELECT 1 FROM certificates c WHERE c.event_id = ? AND c.recipient_email = m.email) AS has_cert
-        FROM members m
-        WHERE m.status = 'active' AND m.email_verified_at IS NOT NULL AND m.email NOT LIKE '%@rarl.internal'
-        ORDER BY name ASC");
-    $s->execute([$eventId]);
-    header('Content-Type: application/json');
-    echo json_encode(array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'email' => $m['email'], 'type' => $m['type'], 'has' => (bool)$m['has_cert']], $s->fetchAll()));
-    exit;
-}
-
-// Accepted header spellings, so spreadsheets exported from Google Forms /
+// Column titles recognised in pasted lists (assets/cert-make.js), so spreadsheets exported from Google Forms /
 // Excel / registration tools work without renaming columns first.
 const CERT_NAME_HEADERS  = ['name', 'full_name', 'full name', 'fullname', 'participant', 'participant name', 'recipient', 'recipient name'];
 const CERT_EMAIL_HEADERS = ['email', 'e-mail', 'email address', 'e-mail address', 'mail'];
-
-function certFindColumn(array $header, array $candidates): ?int {
-    foreach ($candidates as $c) {
-        $i = array_search($c, $header, true);
-        if ($i !== false) return (int)$i;
-    }
-    return null;
-}
 
 function certTemplateFor(PDO $pdo, ?int $templateId): ?array {
     if ($templateId) {
@@ -147,7 +129,7 @@ function certIssue(PDO $pdo, array $event, string $name, string $email, ?int $te
     $mem->execute([$email]);
     $memberId = ($mem->fetch() ?: ['id' => null])['id'];
 
-    $name    = properName($name);
+    $name    = clean(properName(html_entity_decode($name, ENT_QUOTES, 'UTF-8')));
     $uuid    = generateUuid();
     $certNo  = nextCertNumber();
     $pdfPath = certWritePdf(certTemplateFor($pdo, $templateId), $uuid, $name, $event, $certNo);
@@ -281,6 +263,21 @@ if (($_GET['export'] ?? '') === 'csv') {
 }
 
 // ── Handle actions ─────────────────────────────────────────
+// ── Live preview: a design with this person and event on it ──
+if (($_GET['action'] ?? '') === 'design_preview') {
+    $t = certTemplateFor($pdo, (int)($_GET['template'] ?? 0) ?: null);
+    $e = $pdo->prepare('SELECT title, event_date FROM events WHERE id = ?'); $e->execute([(int)($_GET['event'] ?? 0)]); $e = $e->fetch() ?: [];
+    $data = templateSampleData('certificate');
+    if (trim((string)($_GET['name'] ?? '')) !== '') $data['name'] = mb_substr(trim((string)$_GET['name']), 0, 200);
+    if ($e) $data = ['event' => html_entity_decode($e['title'], ENT_QUOTES, 'UTF-8'), 'date' => date('d F Y', strtotime($e['event_date'] ?: 'now'))] + $data;
+    header('Content-Type: text/html; charset=utf-8');
+    echo $t ? renderTemplateHtml($t, $data) : '<p>No design yet, so a plain built-in certificate is used.</p>';
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'issue_people' && !adminCsrfOk()) {
+    header('Content-Type: application/json'); echo json_encode(['ok' => false, 'error' => 'Your session ended. Reload the page and sign in.']); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
     $action = $_POST['action'] ?? '';
     $back = 'certificates.php' . (!empty($_POST['return_qs']) ? '?' . preg_replace('/[^\w=&%.+-]/', '', $_POST['return_qs']) : '');
@@ -295,92 +292,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
                 ->execute([$title, $type, $date ?: null, $desc]);
             $_SESSION['flash'] = ['type'=>'success','msg'=>'Event “' . $title . '” created.'];
             $_SESSION['cert_last_event'] = (int)$pdo->lastInsertId();
+            header('Location: certificates.php?for=' . $_SESSION['cert_last_event']); exit;
         }
         header('Location: certificates.php'); exit;
     }
 
-    if ($action === 'issue_csv' || $action === 'issue_single' || $action === 'issue_all_members') {
-        $eventId    = (int)($_POST['event_id'] ?? 0);
-        $sendEmail  = !empty($_POST['send_email']);
-        $templateId = (int)($_POST['template_id'] ?? 0) ?: null;
-        $ev = $pdo->prepare("SELECT * FROM events WHERE id = ?");
-        $ev->execute([$eventId]);
+    // Sent a few people at a time by assets/cert-make.js, so long lists never time out.
+    if ($action === 'issue_people') {
+        header('Content-Type: application/json');
+        $ev = $pdo->prepare('SELECT * FROM events WHERE id = ?'); $ev->execute([(int)($_POST['event_id'] ?? 0)]);
         $event = $ev->fetch();
-        if (!$event) { $_SESSION['flash'] = ['type'=>'error','msg'=>'Please choose an event.']; header('Location: certificates.php'); exit; }
-        $_SESSION['cert_last_event'] = $eventId;
-
-        if ($action === 'issue_single') {
-            $r = certIssue($pdo, $event, clean($_POST['name'] ?? ''), cleanEmail($_POST['email'] ?? ''), $templateId, $sendEmail);
-            $_SESSION['flash'] = match ($r) {
-                'issued'    => ['type'=>'success','msg'=>'Certificate issued' . ($sendEmail ? ' and emailed.' : '.')],
-                'duplicate' => ['type'=>'error','msg'=>'This email already has a certificate for that event.'],
-                default     => ['type'=>'error','msg'=>'Enter a name and a valid email address.'],
-            };
-            header('Location: certificates.php'); exit;
+        $people = json_decode((string)($_POST['people'] ?? ''), true);
+        if (!$event || !is_array($people) || !$people || count($people) > 20) { echo json_encode(['ok' => false, 'error' => 'Choose an event and at least one person.']); exit; }
+        $_SESSION['cert_last_event'] = (int)$event['id'];
+        @set_time_limit(120);
+        $send  = !empty($_POST['send_email']);
+        $batch = $send ? (preg_match('/^[\w-]{4,60}$/', (string)($_POST['batch'] ?? '')) ? $_POST['batch'] : newEmailBatch()) : null;
+        $counts = ['issued' => 0, 'duplicate' => 0, 'invalid' => 0]; $nopdf = 0;
+        foreach ($people as $p) {
+            $email = cleanEmail((string)($p['email'] ?? ''));
+            $r = certIssue($pdo, $event, clean((string)($p['name'] ?? '')), $email, (int)($_POST['template_id'] ?? 0) ?: null, $send, $batch);
+            $counts[$r]++;
+            if ($r === 'issued') { $n = $pdo->prepare('SELECT pdf_path IS NULL FROM certificates WHERE event_id = ? AND recipient_email = ?'); $n->execute([$event['id'], $email]); $nopdf += (int)$n->fetchColumn(); }
         }
-
-        if ($action === 'issue_all_members') {
-            $memberType = in_array($_POST['member_type'] ?? '', ['individual','lab'], true) ? $_POST['member_type'] : '';
-            $whereType  = $memberType ? "AND type = '" . $memberType . "'" : '';
-            $pickIds = ($_POST['pick_mode'] ?? '') === 'pick' ? array_values(array_filter(array_map('intval', (array)($_POST['member_ids'] ?? [])))) : [];
-            if (($_POST['pick_mode'] ?? '') === 'pick' && !$pickIds) {
-                $_SESSION['flash'] = ['type'=>'error','msg'=>'Tick at least one member to issue certificates to.'];
-                header('Location: certificates.php'); exit;
-            }
-            $whereIds = $pickIds ? 'AND id IN (' . implode(',', $pickIds) . ')' : '';
-            if ($pickIds) $whereType = '';
-            $members = $pdo->query("SELECT email,
-                CASE WHEN type='individual' THEN COALESCE(NULLIF(TRIM(full_name),''), email)
-                     ELSE COALESCE(NULLIF(TRIM(lab_name),''), NULLIF(TRIM(pi_name),''), email) END AS display_name
-                FROM members
-                WHERE status = 'active' AND email_verified_at IS NOT NULL AND email NOT LIKE '%@rarl.internal' {$whereType} {$whereIds}
-                ORDER BY created_at ASC")->fetchAll();
-            if (!$members) {
-                $_SESSION['flash'] = ['type'=>'error','msg'=>'No active, verified members found to issue certificates to.'];
-                header('Location: certificates.php'); exit;
-            }
-            @set_time_limit(0);
-            $counts = ['issued' => 0, 'duplicate' => 0, 'invalid' => 0];
-            $batch  = $sendEmail ? newEmailBatch() : null;
-            foreach ($members as $m) {
-                $counts[certIssue($pdo, $event, $m['display_name'], $m['email'], $templateId, $sendEmail, $batch)]++;
-            }
-            $typeLabel = $pickIds ? '' : ($memberType ? " ({$memberType}s only)" : '');
-            $_SESSION['flash'] = ['type'=>'success','msg'=>"Issued {$counts['issued']} certificate(s) to " . ($pickIds ? 'the selected members' : 'all registered members') . "{$typeLabel}" . ($sendEmail ? ' — emails are sending in the background' : '') . ". Skipped {$counts['duplicate']} already issued" . ($counts['invalid'] ? " and {$counts['invalid']} with an invalid email" : '') . "."];
-            header('Location: certificates.php?view=history&event=' . $eventId); exit;
-        }
-
-        // Resolve raw CSV text: either from uploaded file or from the paste textarea
-        $csvPaste = ($_POST['csv_mode'] ?? '') === 'paste' ? trim($_POST['csv_paste'] ?? '') : '';
-        if ($csvPaste) {
-            $rawText = preg_replace('/^\xEF\xBB\xBF/', '', $csvPaste);
-            $lines   = array_filter(explode("\n", str_replace("\r\n", "\n", str_replace("\r", "\n", $rawText))), 'strlen');
-            $lines   = array_values($lines);
-        } elseif (!empty($_FILES['csv_file']['tmp_name'])) {
-            $lines = file($_FILES['csv_file']['tmp_name'], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
-            if ($lines) $lines[0] = preg_replace('/^\xEF\xBB\xBF/', '', $lines[0]); // Excel UTF-8 BOM
-        } else {
-            $_SESSION['flash'] = ['type'=>'error','msg'=>'Upload a CSV file or paste CSV text.'];
-            header('Location: certificates.php'); exit;
-        }
-        $delim  = $lines && substr_count($lines[0], ';') > substr_count($lines[0], ',') ? ';' : ',';
-        $csv    = array_map(fn($l) => str_getcsv($l, $delim), $lines);
-        $header = array_map(fn($h) => strtolower(trim((string)$h)), array_shift($csv) ?? []);
-        $nameCol  = certFindColumn($header, CERT_NAME_HEADERS);
-        $emailCol = certFindColumn($header, CERT_EMAIL_HEADERS);
-        if ($nameCol === null || $emailCol === null) {
-            $_SESSION['flash'] = ['type'=>'error','msg'=>'CSV needs a "name" and an "email" column (found: ' . implode(', ', array_filter($header)) . ').'];
-            header('Location: certificates.php'); exit;
-        }
-        @set_time_limit(0);
-        $counts = ['issued' => 0, 'duplicate' => 0, 'invalid' => 0];
-        $batch = $sendEmail ? newEmailBatch() : null;
-        foreach (array_slice($csv, 0, 500) as $row) {
-            $counts[certIssue($pdo, $event, clean($row[$nameCol] ?? ''), cleanEmail($row[$emailCol] ?? ''), $templateId, $sendEmail, $batch)]++;
-        }
-        $extra = count($csv) > 500 ? ' Only the first 500 rows were processed.' : '';
-        $_SESSION['flash'] = ['type'=>'success','msg'=>"Issued {$counts['issued']} certificate(s)" . ($sendEmail ? ' — emails are sending in the background' : '') . ". Skipped {$counts['duplicate']} already issued and {$counts['invalid']} invalid row(s).{$extra}"];
-        header('Location: certificates.php?view=history&event=' . $eventId); exit;
+        echo json_encode(['ok' => true, 'nopdf' => $nopdf, 'batch' => (string)$batch] + $counts); exit;
     }
 
     // Wording edited in the send dialog (only when the admin changed it).
@@ -497,200 +432,89 @@ $certificates = $stmt->fetchAll();
 $templates    = $pdo->query("SELECT * FROM certificate_templates WHERE type = 'certificate' ORDER BY is_default DESC, id DESC")->fetchAll();
 $stats = $pdo->query("SELECT COUNT(*) total, SUM(emailed_at IS NOT NULL) emailed, SUM(emailed_at IS NULL) unsent,
     SUM(issued_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) month FROM certificates")->fetch();
-$lastEvent = (int)($_SESSION['cert_last_event'] ?? 0);
+$lastEvent = (int)($_GET['for'] ?? 0) ?: (int)($_SESSION['cert_last_event'] ?? 0);
 // Two jobs, two views: Issue (default) and History. Any filter means History.
 $view = (($_GET['view'] ?? '') === 'history' || $filterEvent || $filterStatus || $search || isset($_GET['page'])) ? 'history' : 'issue';
-$recent = $pdo->query("SELECT e.id, e.title, COUNT(*) n, SUM(c.emailed_at IS NULL) unsent, MAX(c.issued_at) last_at
-    FROM certificates c JOIN events e ON e.id = c.event_id GROUP BY e.id, e.title ORDER BY last_at DESC LIMIT 5")->fetchAll();
 $qs = http_build_query(array_filter(['view' => 'history', 'q' => $search, 'event' => $filterEvent ?: null, 'status' => $filterStatus, 'sort' => $sort !== 'newest' ? $sort : null, 'group' => $groupBy ?: null, 'per' => $perPage !== CERT_PER_PAGE ? $perPage : null, 'page' => $page > 1 ? $page : null]));
 
-adminWrap(function() use ($events, $certificates, $templates, $filterEvent, $filterStatus, $search, $stats, $total, $page, $pages, $lastEvent, $qs, $view, $recent, $sort, $groupBy, $perPage) {
+adminWrap(function() use ($events, $certificates, $templates, $filterEvent, $filterStatus, $search, $stats, $total, $page, $pages, $lastEvent, $qs, $view, $sort, $groupBy, $perPage) {
     adminFlash();
     $input = 'w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red';
     $pageUrl = fn(array $over) => 'certificates.php?' . http_build_query(array_filter(array_merge(['view' => 'history', 'q' => $search, 'event' => $filterEvent ?: null, 'status' => $filterStatus, 'sort' => $sort !== 'newest' ? $sort : null, 'group' => $groupBy ?: null, 'per' => $perPage !== CERT_PER_PAGE ? $perPage : null], $over)));
     $defaultTpl = null; foreach ($templates as $t) if ($t['is_default']) $defaultTpl = $t;
 ?>
 
-<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
-  <div><h1 class="text-2xl font-black text-gray-900">Certificates</h1><p class="text-gray-500 text-sm mt-0.5"><?= $view === 'issue' ? 'Choose an event and who gets a certificate, then issue.' : 'Everyone you have issued a certificate to, and whether it was emailed.' ?></p></div>
-  <div class="flex gap-2">
-    <a href="templates.php" class="rarl-btn"><i class="fa-solid fa-pen-ruler"></i> Design templates</a>
-    <?php if ($view === 'history'): ?><a href="<?= ex($pageUrl(['export' => 'zip'])) ?>" class="rarl-btn"><i class="fa-solid fa-file-zipper"></i> Download ZIP</a><a href="<?= ex($pageUrl(['export' => 'csv'])) ?>" class="rarl-btn"><i class="fa-solid fa-file-csv"></i> Export</a><?php endif; ?>
-  </div>
+<?= certTabs($view === 'issue' ? 'make' : 'made') ?>
+<div class="rarl-page-head">
+  <div><h1><?= $view === 'issue' ? 'Make certificates' : 'Certificates made' ?></h1><p><?= $view === 'issue' ? 'For the people who came to an event.' : 'Everyone you have made a certificate for, and whether it was emailed.' ?></p></div>
+  <?php if ($view === 'history'): ?><div class="flex gap-2"><a href="<?= ex($pageUrl(['export' => 'zip'])) ?>" class="rarl-btn"><i class="fa-solid fa-file-zipper"></i> Download ZIP</a><a href="<?= ex($pageUrl(['export' => 'csv'])) ?>" class="rarl-btn"><i class="fa-solid fa-file-csv"></i> Export</a></div><?php endif; ?>
 </div>
 
-<nav class="rarl-tabs mb-6 w-fit" aria-label="Certificates">
-  <a href="certificates.php" class="<?= $view === 'issue' ? 'on' : '' ?>" <?= $view === 'issue' ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-paper-plane"></i> Issue</a>
-  <a href="certificates.php?view=history" class="<?= $view === 'history' ? 'on' : '' ?>" <?= $view === 'history' ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-clock-rotate-left"></i> History <span class="count <?= (int)$stats['unsent'] ? 'hot' : '' ?>" title="<?= (int)$stats['unsent'] ?> not emailed yet"><?= number_format((int)$stats['total']) ?></span></a>
-</nav>
+<?php if ($view === 'issue'): ?>
+<section id="cm" class="cm-grid">
+  <div>
+    <div class="cm-step">
+      <h2><label for="cm-event">Which event?</label></h2>
+      <div class="cm-row">
+        <select id="cm-event" class="cm-in" style="flex:1 1 18rem">
+          <option value="">Choose an event</option>
+          <?php foreach ($events as $e): ?><option value="<?= (int)$e['id'] ?>" data-title="<?= ex(html_entity_decode($e['title'], ENT_QUOTES, 'UTF-8')) ?>" <?= $lastEvent === (int)$e['id'] ? 'selected' : '' ?>><?= ex(html_entity_decode($e['title'], ENT_QUOTES, 'UTF-8')) ?><?= $e['event_date'] ? ' (' . date('d M Y', strtotime($e['event_date'])) . ')' : '' ?></option><?php endforeach; ?>
+        </select>
+        <button type="button" class="cm-link" onclick="document.getElementById('new-event').showModal()">New event</button>
+      </div>
+      <p class="cm-hint" id="cm-issued" hidden style="margin:.7rem 0 0"><span></span> <a class="cm-link">See them</a></p>
+    </div>
 
-<!-- ══ ISSUE VIEW ══ -->
-<section id="view-issue" class="<?= $view === 'issue' ? '' : 'hidden' ?> grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start max-w-6xl">
-  <div class="bg-white border border-gray-200 rounded-2xl shadow-sm">
-      <form method="POST" enctype="multipart/form-data" class="p-6 space-y-4" id="issue-form">
-        <?= acsrfField() ?><input type="hidden" name="action" value="issue_csv" id="issue-action"><input type="hidden" name="csv_mode" value="upload" id="csv-mode-input">
+    <div class="cm-step">
+      <h2>Who gets one?</h2>
+      <p class="cm-hint" id="cm-who" role="status"></p>
+      <div class="cm-row" id="cm-tools" hidden style="margin-bottom:.7rem">
+        <input type="search" id="cm-q" class="cm-in" style="flex:1 1 12rem" placeholder="Find a name" aria-label="Find a name in the list"/>
+        <span id="cm-count" class="font-semibold"></span>
+        <button type="button" class="cm-link" id="cm-all">Tick all</button><button type="button" class="cm-link" id="cm-none">Untick all</button>
+      </div>
+      <div class="cm-list" id="cm-list" role="group" aria-label="People"></div>
+      <details class="cm-adder" id="cm-adder">
+        <summary>+ Add people who aren't listed</summary>
+        <form id="cm-add" data-no-loading>
+          <label for="cm-paste" class="cm-hint" style="display:block;margin-bottom:.5rem">One per line: name, email. You can paste two columns from Excel or Google Sheets, or start typing a member's name.</label>
+          <textarea id="cm-paste" class="cm-area" rows="4" placeholder="Jane Smith, jane@university.edu"></textarea>
+          <div class="cm-hits" id="cm-hits" hidden></div>
+          <p class="cm-warn" id="cm-bad" hidden role="status"></p>
+          <div class="cm-row" style="margin-top:.7rem"><button class="rarl-btn rarl-btn-dark">Add to the list</button><button type="button" class="cm-link" onclick="document.getElementById('cm-file').click()">Use a CSV file</button><input type="file" id="cm-file" accept=".csv,.txt,.tsv,text/csv" hidden data-no-chip/></div>
+        </form>
+      </details>
+    </div>
 
-        <h2 class="cert-step"><span>1</span> Event &amp; design</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs font-semibold text-gray-600">Event <span class="text-rarl-red">*</span></label>
-            <button type="button" onclick="document.getElementById('new-event').showModal()" class="text-[11px] font-semibold text-rarl-red hover:underline">+ New event</button>
-          </div>
-          <select name="event_id" required class="<?= $input ?>">
-            <option value="">— Select event —</option>
-            <?php foreach ($events as $e): ?>
-            <option value="<?= $e['id'] ?>" <?= $lastEvent === (int)$e['id'] ? 'selected' : '' ?>><?= ex($e['title']) ?> <?= $e['event_date'] ? '(' . date('d M Y', strtotime($e['event_date'])) . ')' : '' ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs font-semibold text-gray-600">Design</label>
-            <a href="#" id="tpl-preview-link" target="_blank" class="text-[11px] font-semibold text-gray-500 hover:text-rarl-red <?= $defaultTpl ? '' : 'hidden' ?>"><i class="fa-solid fa-eye"></i> Full preview</a>
-          </div>
-          <?php if ($templates): ?>
-          <select name="template_id" id="tpl-select" class="<?= $input ?>">
-            <option value="" data-preview="<?= $defaultTpl ? (int)$defaultTpl['id'] : '' ?>">Default template<?= $defaultTpl ? ' — ' . ex($defaultTpl['name']) : '' ?></option>
-            <?php foreach ($templates as $t): ?><option value="<?= $t['id'] ?>" data-preview="<?= $t['id'] ?>"><?= ex($t['name']) ?></option><?php endforeach; ?>
-          </select>
-          <div class="mt-2 rounded-xl overflow-hidden border border-gray-100 bg-gray-50" id="tpl-thumbs">
-            <?php foreach ($templates as $t): ?>
-            <div data-thumb="<?= $t['id'] ?>" class="<?= $defaultTpl && $defaultTpl['id'] === $t['id'] ? '' : 'hidden' ?> pointer-events-none"><?= renderTemplateHtml($t, templateSampleData('certificate')) ?></div>
-            <?php endforeach; ?>
-          </div>
-          <?php else: ?>
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">No custom design yet — a plain built-in certificate will be used. <a href="templates.php#new" class="font-semibold underline">Design one</a></div>
-          <?php endif; ?>
-        </div>
-        </div>
-
-        <h2 class="cert-step pt-2"><span>2</span> Who gets one</h2>
-        <div class="flex p-1 gap-1 bg-gray-100 rounded-xl" role="tablist" aria-label="Recipients">
-          <button type="button" class="issue-tab flex-1 py-2 text-xs font-semibold rounded-lg" data-tab="all_members"><i class="fa-solid fa-users"></i> Registered members</button>
-          <button type="button" class="issue-tab flex-1 py-2 text-xs font-semibold rounded-lg" data-tab="csv"><i class="fa-solid fa-file-csv"></i> CSV list</button>
-          <button type="button" class="issue-tab flex-1 py-2 text-xs font-semibold rounded-lg" data-tab="single"><i class="fa-solid fa-user-plus"></i> One person</button>
-        </div>
-
-        <div data-pane="csv" class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1.5">Participant list <span class="text-rarl-red">*</span></label>
-            <!-- CSV sub-mode toggle -->
-            <div class="flex border border-gray-200 rounded-lg p-0.5 gap-0.5 mb-2 bg-gray-50" role="tablist">
-              <button type="button" id="csv-mode-upload" class="csv-mode-btn flex-1 py-1.5 text-[11px] font-semibold rounded-md bg-white shadow-sm text-gray-800" data-mode="upload"><i class="fa-solid fa-upload"></i> Upload file</button>
-              <button type="button" id="csv-mode-paste"  class="csv-mode-btn flex-1 py-1.5 text-[11px] font-semibold rounded-md text-gray-500 hover:text-gray-700" data-mode="paste"><i class="fa-solid fa-paste"></i> Paste text</button>
-            </div>
-
-            <!-- Upload sub-pane -->
-            <div id="csv-subpane-upload">
-              <label id="csv-drop" class="block border-2 border-dashed border-gray-300 hover:border-rarl-red/50 rounded-xl p-5 text-center transition-colors cursor-pointer">
-                <i class="fa-solid fa-file-csv text-2xl text-gray-400"></i>
-                <p class="text-xs text-gray-600 mt-1.5" id="csv-label">Drop a CSV here or <span class="text-rarl-red font-semibold">browse</span></p>
-                <p class="text-[10px] text-gray-400 mt-0.5">Needs <strong>name</strong> and <strong>email</strong> columns · max 500 rows</p>
-                <input type="file" name="csv_file" id="csv-input" accept=".csv,text/csv" class="sr-only" data-no-chip/>
-              </label>
-              <div id="csv-preview" class="hidden mt-2"></div>
-            </div>
-
-            <!-- Paste sub-pane -->
-            <div id="csv-subpane-paste" class="hidden">
-              <textarea id="csv-paste-area" name="csv_paste" rows="7"
-                placeholder="Paste CSV text here, e.g.:
-name,email
-Dr. Jane Smith,jane@university.edu
-John Doe,john@lab.org"
-                class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-xs font-mono bg-white focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red resize-y"></textarea>
-              <div id="csv-paste-preview" class="hidden mt-2"></div>
-            </div>
-          </div>
-          <a href="data:text/csv;charset=utf-8,name%2Cemail%0ADr.%20Jane%20Smith%2Cjane%40university.edu%0AJohn%20Doe%2Cjohn%40lab.org" download="rarl_cert_template.csv" class="inline-block text-[11px] text-gray-500 hover:text-rarl-red"><i class="fa-solid fa-arrow-down"></i> Download sample CSV</a>
-        </div>
-
-        <div data-pane="single" class="hidden space-y-3">
-          <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">Full name <span class="text-rarl-red">*</span></label><input name="name" class="<?= $input ?>" placeholder="As it should appear on the certificate"/></div>
-          <div><label class="block text-xs font-semibold text-gray-600 mb-1.5">Email <span class="text-rarl-red">*</span></label><input type="email" name="email" class="<?= $input ?>" placeholder="name@example.com"/></div>
-        </div>
-
-        <div data-pane="all_members" class="hidden space-y-3">
-          <input type="hidden" name="pick_mode" id="pick-mode" value="all">
-          <div class="flex border border-gray-200 rounded-lg p-0.5 gap-0.5 bg-gray-50" role="tablist">
-            <button type="button" class="pick-mode-btn flex-1 py-1.5 text-[11px] font-semibold rounded-md bg-white shadow-sm text-gray-800" data-mode="all"><i class="fa-solid fa-users"></i> Everyone</button>
-            <button type="button" class="pick-mode-btn flex-1 py-1.5 text-[11px] font-semibold rounded-md text-gray-500 hover:text-gray-700" data-mode="pick"><i class="fa-solid fa-list-check"></i> Choose people</button>
-          </div>
-          <div id="pick-pane" class="hidden space-y-2">
-            <div class="relative">
-              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
-              <input type="search" id="pick-search" placeholder="Search name or email" aria-label="Search members" class="<?= $input ?> pl-8"/>
-            </div>
-            <div class="flex items-center justify-between text-[11px]">
-              <span id="pick-count" class="font-semibold text-gray-700">0 selected</span>
-              <span class="flex gap-3"><button type="button" id="pick-all" class="font-semibold text-rarl-red hover:underline">Select shown</button><button type="button" id="pick-none" class="font-semibold text-gray-500 hover:underline">Clear</button></span>
-            </div>
-            <div id="pick-list" class="max-h-64 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-white" role="group" aria-label="Members"></div>
-          </div>
-          <div id="all-pane">
-            <label class="block text-xs font-semibold text-gray-600 mb-1.5">Member type</label>
-            <select name="member_type" id="all-members-type" class="<?= $input ?>">
-              <option value="">All members (individual + labs)</option>
-              <option value="individual">Individual researchers only</option>
-              <option value="lab">Research labs only</option>
-            </select>
-          </div>
-          <div id="all-members-preview" class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 space-y-1">
-            <div class="flex items-center gap-1.5 font-semibold"><i class="fa-solid fa-spinner fa-spin"></i> Loading member count…</div>
-          </div>
-          <p class="text-[10px] text-gray-400">Only <strong>active</strong> members with a <strong>verified email</strong> will receive a certificate. Members who already have a certificate for the selected event are skipped automatically.</p>
-        </div>
-
-        <h2 class="cert-step pt-2"><span>3</span> Send</h2>
-        <label class="flex items-start gap-2.5 p-3 bg-gray-50 border border-gray-200 rounded-xl cursor-pointer text-sm">
-          <input type="checkbox" name="send_email" value="1" checked class="w-4 h-4 mt-0.5 accent-rarl-red"/>
-          <span><span class="font-semibold text-gray-800">Email certificates now</span><span class="block text-xs text-gray-500">Untick to review first, then send from the list.</span></span>
-        </label>
-
-        <div class="flex flex-col sm:flex-row gap-2">
-          <button type="submit" id="issue-btn" class="flex-1 min-h-[48px] py-3 bg-rarl-red hover:bg-rarl-dark text-white font-bold text-sm rounded-xl transition shadow">
-            <i class="fa-solid fa-trophy"></i> <span>Generate & issue</span>
-          </button>
-          <a id="zip-btn" href="certificates.php?export=zip" aria-disabled="true" title="Download every certificate already issued for the selected event"
-            class="min-h-[48px] px-5 inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white text-sm font-bold text-gray-800 hover:border-gray-500 aria-disabled:opacity-50 aria-disabled:pointer-events-none">
-            <i class="fa-solid fa-file-zipper"></i> <span>Download ZIP</span>
-          </a>
-        </div>
-        <p class="text-xs text-gray-500 -mt-1" id="zip-note">Download ZIP gets the certificates already issued for the selected event, ready to print or share.</p>
-      </form>
+    <div class="cm-step" style="padding-bottom:0">
+      <h2>Which design?</h2>
+      <p class="cm-hint"><?= $templates ? 'The preview shows it with a real name.' : 'No designs yet, so a plain built-in certificate is used.' ?> <a class="cm-link" href="templates.php"><?= $templates ? 'Add or change designs' : 'Add a design' ?></a></p>
+      <div class="cm-designs" role="radiogroup" aria-label="Design">
+        <?php foreach ($templates as $i => $t): ?>
+        <label><input type="radio" name="cm-tpl" value="<?= (int)$t['id'] ?>" <?= $i === 0 ? 'checked' : '' ?>><span class="pic"><?= renderTemplateHtml($t, templateSampleData('certificate')) ?></span><b><?= ex(html_entity_decode($t['name'], ENT_QUOTES, 'UTF-8')) ?></b></label>
+        <?php endforeach; ?>
+      </div>
+    </div>
   </div>
 
-  <aside class="space-y-3 lg:sticky lg:top-4">
-    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm">
-      <div class="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 class="text-sm font-bold text-gray-900">Recently issued</h2>
-        <a href="certificates.php?view=history" class="text-xs font-semibold text-rarl-red hover:underline">All history</a>
-      </div>
-      <?php if (!$recent): ?>
-      <p class="px-4 pb-4 text-xs text-gray-500">Nothing issued yet. Batches you issue show up here.</p>
-      <?php else: ?>
-      <ul class="divide-y divide-gray-100">
-        <?php foreach ($recent as $b): ?>
-        <li><a href="certificates.php?view=history&amp;event=<?= (int)$b['id'] ?>" class="flex items-center gap-3 px-4 py-3 min-h-[44px] hover:bg-gray-50 rounded-xl">
-          <span class="min-w-0 flex-1">
-            <span class="block text-xs font-semibold text-gray-900 truncate"><?= ex($b['title']) ?></span>
-            <span class="block text-[11px] text-gray-500"><?= (int)$b['n'] ?> issued · <?= date('d M', strtotime($b['last_at'])) ?></span>
-          </span>
-          <?php if ((int)$b['unsent']): ?><span class="rarl-badge rarl-badge-amber"><i class="fa-solid fa-clock"></i> <?= (int)$b['unsent'] ?> not sent</span>
-          <?php else: ?><span class="rarl-badge rarl-badge-green"><i class="fa-solid fa-check"></i> Sent</span><?php endif; ?>
-        </a></li>
-        <?php endforeach; ?>
-      </ul>
-      <?php endif; ?>
-    </div>
-    <p class="px-1 text-[11px] text-gray-500">People who already have a certificate for the chosen event are always skipped, so re-running a batch is safe.</p>
+  <aside class="cm-side">
+    <div class="cm-done" id="cm-done" hidden style="margin-bottom:1.75rem"><h2 tabindex="-1" style="outline:none"></h2><p class="cm-hint" style="margin:.3rem 0 0"></p>
+      <div class="cm-row"><a id="cm-see" class="rarl-btn rarl-btn-dark"></a><a id="cm-zip" class="rarl-btn"><i class="fa-solid fa-file-zipper"></i> Download all</a></div></div>
+    <div class="cm-pv" id="cm-pv" aria-label="Preview"><p>Preview</p></div>
+    <?php if ($templates): ?><p style="margin-top:.7rem"><a id="cm-edit" class="cm-link" hidden>Change the wording or signatures</a></p><?php endif; ?>
+    <p class="cm-say" aria-live="polite"><span id="cm-say"></span><small id="cm-skip"></small></p>
+    <label class="cm-send"><input type="checkbox" id="cm-send" class="rarl-switch"><span><b>Email them straight away</b><small>Leave this off to look at them first and email later.</small></span></label>
+    <button type="button" class="cm-go" id="cm-go" disabled>Create certificates</button>
+    <div class="cm-bar" id="cm-bar" hidden><i></i></div>
   </aside>
 </section>
+<script type="application/json" id="cm-data"><?= json_encode(['csrf' => $GLOBALS['acsrf'], 'fixed' => !empty($_GET['for']), 'nameHeads' => CERT_NAME_HEADERS, 'emailHeads' => CERT_EMAIL_HEADERS], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+<script src="../assets/cert-make.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/cert-make.js') ?>" defer></script>
+<?php endif; ?>
 
 <!-- ══ HISTORY VIEW ══ -->
-<section id="view-history" class="<?= $view === 'history' ? '' : 'hidden' ?>">
+<?php if ($view === 'history'): ?>
+<section id="view-history">
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
   <?php foreach ([
       ['Total issued', (int)$stats['total'], 'fa-trophy', 'text-gray-900', ''],
@@ -766,7 +590,7 @@ John Doe,john@lab.org"
             <?php if (empty($certificates)): ?>
             <tr><td colspan="7" class="py-14 text-center">
               <div class="w-12 h-12 mx-auto rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-xl mb-2"><i class="fa-solid fa-trophy"></i></div>
-              <p class="text-sm text-gray-500"><?= $search || $filterEvent || $filterStatus ? 'No certificates match these filters.' : 'No certificates yet. <a href="certificates.php" class="font-semibold text-rarl-red hover:underline">Issue your first batch</a>' ?></p>
+              <p class="text-sm text-gray-500"><?= $search || $filterEvent || $filterStatus ? 'No certificates match these filters.' : 'No certificates yet. <a href="certificates.php" class="font-semibold text-rarl-red hover:underline">Make the first ones</a>' ?></p>
             </td></tr>
             <?php endif; ?>
             <?php
@@ -859,6 +683,7 @@ John Doe,john@lab.org"
     </div>
   </div>
 </section>
+<?php endif; ?>
 
 <dialog id="new-event" class="rarl-dialog w-full max-w-md">
   <form method="POST" class="p-6 space-y-3">
@@ -879,11 +704,7 @@ John Doe,john@lab.org"
   </form>
 </dialog>
 
-<style>
-  .cert-step{display:flex;align-items:center;gap:.6rem;font-size:.95rem;font-weight:700;color:#0f172a}
-  .cert-step>span{display:inline-flex;align-items:center;justify-content:center;width:1.6rem;height:1.6rem;border-radius:999px;background:#0f172a;color:#fff;font-size:.75rem}
-  .issue-tab{color:#475569}.issue-tab.on{background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(15,23,42,.12)}
-</style>
+<?php if ($view === 'history'): ?>
 <?= bulkBarScript() ?>
 <script>
 (function () {
@@ -931,310 +752,9 @@ John Doe,john@lab.org"
     try { await navigator.clipboard.writeText(b.dataset.copy); rarlToast('Copied to clipboard', 'success'); } catch (e) { prompt('Copy:', b.dataset.copy); }
   }));
 
-  // Tabs: CSV vs single recipient vs all members
-  const form = document.getElementById('issue-form'), actionInput = document.getElementById('issue-action');
-  const btnLabel = document.querySelector('#issue-btn span');
-  // Download ZIP follows the selected event.
-  (function () {
-    const sel = document.querySelector('#issue-form [name=event_id]'), zip = document.getElementById('zip-btn');
-    if (!sel || !zip) return;
-    const sync = () => { const v = sel.value; zip.href = 'certificates.php?export=zip&event=' + encodeURIComponent(v); zip.setAttribute('aria-disabled', v ? 'false' : 'true'); };
-    sel.addEventListener('change', sync); sync();
-  })();
-  let pickMode = 'all', pickN = 0, pickLoadedFor = null;
-  let csvRows = 0, allMembersNew = 0, countXhr = null, csvMode = 'upload';
-  try { csvMode = localStorage.getItem('rarl-csv-mode') || 'upload'; } catch(e) {}
-  function setTab(tab) {
-    document.querySelectorAll('.issue-tab').forEach(t => { t.classList.toggle('on', t.dataset.tab === tab); t.setAttribute('aria-selected', t.dataset.tab === tab); });
-    form.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== tab));
-    if (tab === 'all_members') {
-      actionInput.value = 'issue_all_members';
-      refreshMemberCount();
-    } else {
-      actionInput.value = tab === 'csv' ? 'issue_csv' : 'issue_single';
-    }
-    form.querySelector('[name=name]').required = form.querySelector('[name=email]').required = tab === 'single';
-    // csv-input required only when in CSV tab AND in upload mode
-    updateCsvInputRequired();
-    updateBtn(tab);
-    try { localStorage.setItem('rarl-cert-tab', tab); } catch (e) {}
-  }
-  function updateBtn(tab) {
-    tab = tab || actionInput.value.replace('issue_','');
-    const ib = document.getElementById('issue-btn');
-    const memN = pickMode === 'pick' ? pickN : allMembersNew;
-    if (tab === 'all_members') { ib.dataset.confirm = 'Issue certificates to ' + (memN || (pickMode === 'pick' ? 'the' : 'all')) + ' ' + (pickMode === 'pick' ? 'selected' : 'registered') + ' member(s)' + (form.querySelector('[name=send_email]').checked ? ' and email them now' : '') + '?'; ib.dataset.confirmOk = 'Issue'; }
-    else { delete ib.dataset.confirm; delete ib.dataset.confirmOk; }
-    if (tab === 'single') btnLabel.textContent = 'Issue certificate';
-    else if (tab === 'all_members') btnLabel.textContent = memN > 0 ? 'Issue ' + memN + ' certificate' + (memN === 1 ? '' : 's') : (pickMode === 'pick' ? 'Select members to issue' : 'Issue certificates to all members');
-    else btnLabel.textContent = csvRows ? 'Issue ' + csvRows + ' certificate' + (csvRows === 1 ? '' : 's') : 'Generate & issue';
-  }
-  document.querySelectorAll('.issue-tab').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab)));
-  form.querySelector('[name=send_email]').addEventListener('change', () => updateBtn());
-  let saved = 'all_members'; try { saved = localStorage.getItem('rarl-cert-tab') || 'all_members'; } catch (e) {}
-  setTab(saved);
-
-  // All-members: live count preview
-  function refreshMemberCount() {
-    const eventSel = form.querySelector('[name=event_id]');
-    const typeSel  = document.getElementById('all-members-type');
-    const preview  = document.getElementById('all-members-preview');
-    if (!eventSel || !typeSel || !preview) return;
-    const eventId   = eventSel.value;
-    const memberType = typeSel.value;
-    preview.innerHTML = '<div class="flex items-center gap-1.5 font-semibold"><i class="fa-solid fa-spinner fa-spin"></i> Loading member count…</div>';
-    preview.className = 'p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 space-y-1';
-    if (countXhr) countXhr.abort();
-    const params = new URLSearchParams({action:'member_count_preview', event_id: eventId, member_type: memberType});
-    countXhr = new XMLHttpRequest();
-    countXhr.open('GET', 'certificates.php?' + params);
-    countXhr.onload = function() {
-      try {
-        const d = JSON.parse(this.responseText);
-        allMembersNew = d.new || 0;
-        updateBtn('all_members');
-        if (!eventId) {
-          preview.innerHTML = '<div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-info"></i> Select an event above to see how many members will receive a certificate.</div>';
-          preview.className = 'p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 space-y-1';
-        } else if (d.total === 0) {
-          preview.innerHTML = '<div class="flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> No active verified members found for the selected type.</div>';
-          preview.className = 'p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-700 space-y-1';
-        } else {
-          const skipped = d.already ? '<span class="text-amber-700"><i class="fa-solid fa-forward"></i> ' + d.already + ' already have a certificate for this event (will be skipped)</span>' : '';
-          preview.innerHTML =
-            '<div class="flex items-center gap-1.5 font-bold text-indigo-900"><i class="fa-solid fa-users"></i> ' + d.total + ' registered member' + (d.total === 1 ? '' : 's') + ' found</div>' +
-            (d.new > 0 ? '<span class="text-green-700 font-semibold"><i class="fa-solid fa-check"></i> ' + d.new + ' will receive a new certificate</span>' : '') +
-            (skipped ? skipped : '') +
-            (d.new === 0 ? '<div class="text-amber-700"><i class="fa-solid fa-circle-exclamation"></i> All members already have a certificate for this event.</div>' : '');
-          preview.className = 'p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 space-y-1';
-        }
-      } catch(e) {}
-    };
-    countXhr.send();
-  }
-  document.getElementById('all-members-type')?.addEventListener('change', refreshMemberCount);
-  form.querySelector('[name=event_id]')?.addEventListener('change', function() {
-    if (actionInput.value === 'issue_all_members') refreshMemberCount();
-  });
-
-  // Members tab: "Choose people" picker
-  const pickList = document.getElementById('pick-list'), pickSearch = document.getElementById('pick-search');
-  const escP = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  function setPickMode(mode) {
-    pickMode = mode;
-    document.getElementById('pick-mode').value = mode;
-    document.getElementById('pick-pane').classList.toggle('hidden', mode !== 'pick');
-    document.getElementById('all-pane').classList.toggle('hidden', mode === 'pick');
-    document.getElementById('all-members-preview').classList.toggle('hidden', mode === 'pick');
-    document.querySelectorAll('.pick-mode-btn').forEach(b => b.className = 'pick-mode-btn flex-1 py-1.5 text-[11px] font-semibold rounded-md ' + (b.dataset.mode === mode ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'));
-    if (mode === 'pick') loadPickList();
-    updateBtn('all_members');
-  }
-  function syncPickCount() {
-    const boxes = [...pickList.querySelectorAll('input[name="member_ids[]"]:checked')];
-    pickN = boxes.filter(b => b.dataset.has !== '1').length;
-    const dup = boxes.length - pickN;
-    document.getElementById('pick-count').textContent = boxes.length + ' selected' + (dup ? ' · ' + dup + ' already issued (skipped)' : '');
-    updateBtn('all_members');
-  }
-  function loadPickList() {
-    const eventId = form.querySelector('[name=event_id]').value;
-    if (pickLoadedFor === eventId) return;
-    pickLoadedFor = eventId;
-    const keep = new Set([...pickList.querySelectorAll('input:checked')].map(b => b.value));
-    pickList.innerHTML = '<div class="p-3 text-xs text-gray-500"><i class="fa-solid fa-spinner fa-spin"></i> Loading members…</div>';
-    fetch('certificates.php?' + new URLSearchParams({action: 'member_list', event_id: eventId})).then(r => r.json()).then(list => {
-      pickList.innerHTML = list.length ? list.map(m =>
-        '<label class="flex items-center gap-2.5 px-3 py-2 min-h-[44px] cursor-pointer hover:bg-gray-50" data-q="' + escP((m.name + ' ' + m.email).toLowerCase()) + '">' +
-        '<input type="checkbox" name="member_ids[]" value="' + m.id + '" data-has="' + (m.has ? 1 : 0) + '"' + (keep.has(String(m.id)) ? ' checked' : '') + ' class="w-4 h-4 accent-rarl-red flex-shrink-0">' +
-        '<span class="min-w-0 flex-1"><span class="block text-xs font-medium text-gray-900 truncate">' + escP(m.name) + '</span><span class="block text-[11px] text-gray-500 truncate">' + escP(m.email) + '</span></span>' +
-        (m.has ? '<span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full whitespace-nowrap"><i class="fa-solid fa-check"></i> Has one</span>' : (m.type === 'lab' ? '<span class="text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full">Lab</span>' : '')) +
-        '</label>').join('') : '<div class="p-3 text-xs text-gray-500">No active, verified members yet.</div>';
-      filterPick(); syncPickCount();
-    }).catch(() => { pickLoadedFor = null; pickList.innerHTML = '<div class="p-3 text-xs text-red-700">Could not load members. <button type="button" class="underline font-semibold" id="pick-retry">Try again</button></div>'; });
-  }
-  function filterPick() {
-    const q = pickSearch.value.trim().toLowerCase();
-    pickList.querySelectorAll('label[data-q]').forEach(l => l.classList.toggle('hidden', !!q && !l.dataset.q.includes(q)));
-  }
-  document.querySelectorAll('.pick-mode-btn').forEach(b => b.addEventListener('click', () => setPickMode(b.dataset.mode)));
-  pickSearch.addEventListener('input', filterPick);
-  pickSearch.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
-  pickList.addEventListener('change', syncPickCount);
-  pickList.addEventListener('click', e => { if (e.target.id === 'pick-retry') loadPickList(); });
-  document.getElementById('pick-all').addEventListener('click', () => { pickList.querySelectorAll('label[data-q]:not(.hidden) input').forEach(b => b.checked = true); syncPickCount(); });
-  document.getElementById('pick-none').addEventListener('click', () => { pickList.querySelectorAll('input:checked').forEach(b => b.checked = false); syncPickCount(); });
-  form.querySelector('[name=event_id]').addEventListener('change', () => { if (pickMode === 'pick') loadPickList(); });
-  form.addEventListener('submit', e => {
-    if (actionInput.value === 'issue_all_members' && pickMode === 'pick' && !pickList.querySelector('input:checked')) {
-      e.preventDefault(); e.stopImmediatePropagation(); rarlToast('Tick at least one member first.', 'error');
-    }
-  }, true);
-
-  // Template thumbnail
-  const sel = document.getElementById('tpl-select'), link = document.getElementById('tpl-preview-link');
-  function syncThumb() {
-    if (!sel) return;
-    const id = sel.selectedOptions[0].dataset.preview;
-    document.querySelectorAll('[data-thumb]').forEach(t => t.classList.toggle('hidden', t.dataset.thumb !== id));
-    document.getElementById('tpl-thumbs').classList.toggle('hidden', !id);
-    link.classList.toggle('hidden', !id); if (id) link.href = 'preview-template.php?id=' + id;
-  }
-  sel?.addEventListener('change', syncThumb); syncThumb();
-
-  // CSV preview: parse in the browser so problems show up before anything is issued.
-  const NAME_H = <?= json_encode(CERT_NAME_HEADERS) ?>, EMAIL_H = <?= json_encode(CERT_EMAIL_HEADERS) ?>;
-  function parseCsv(text) {
-    text = text.replace(/^﻿/, '');
-    const first = text.split(/\r?\n/)[0] || '';
-    const d = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
-    const rows = []; let row = [], cell = '', q = false;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
-      else if (ch === '"') q = true;
-      else if (ch === d) { row.push(cell); cell = ''; }
-      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); if (row.some(c => c.trim())) rows.push(row); row = []; cell = ''; }
-      else cell += ch;
-    }
-    row.push(cell); if (row.some(c => c.trim())) rows.push(row);
-    return rows;
-  }
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const csvInput = document.getElementById('csv-input'), drop = document.getElementById('csv-drop'), prev = document.getElementById('csv-preview');
-  function preview(file) {
-    if (!file) return;
-    document.getElementById('csv-label').innerHTML = '<i class="fa-solid fa-paperclip"></i> <strong>' + esc(file.name) + '</strong> · <span class="text-rarl-red">change</span>';
-    drop.classList.add('border-green-400', 'bg-green-50/40');
-    file.text().then(text => {
-      const rows = parseCsv(text);
-      const header = (rows.shift() || []).map(h => h.trim().toLowerCase());
-      const ni = NAME_H.map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-      const ei = EMAIL_H.map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-      if (ni < 0 || ei < 0) {
-        csvRows = 0; setTab('csv');
-        prev.innerHTML = '<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700"><i class="fa-solid fa-triangle-exclamation"></i> Missing ' + (ni < 0 ? '<strong>name</strong>' : '') + (ni < 0 && ei < 0 ? ' and ' : '') + (ei < 0 ? '<strong>email</strong>' : '') + ' column. Found: ' + esc(header.filter(Boolean).join(', ') || 'nothing') + '</div>';
-        prev.classList.remove('hidden'); return;
-      }
-      const seen = new Set(); let bad = 0, dup = 0;
-      const data = rows.slice(0, 500).map(r => {
-        const name = (r[ni] || '').trim(), email = (r[ei] || '').trim().toLowerCase();
-        const ok = name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        const isDup = ok && seen.has(email); if (ok) seen.add(email);
-        if (!ok) bad++; else if (isDup) dup++;
-        return {name, email, ok: ok && !isDup, why: !ok ? (name ? 'invalid email' : 'missing name') : isDup ? 'duplicate' : ''};
-      });
-      csvRows = data.filter(r => r.ok).length;
-      setTab('csv');
-      let html = '<div class="flex flex-wrap gap-1.5 mb-2 text-[11px]"><span class="px-2 py-0.5 rounded-full bg-green-50 text-green-700 font-semibold">' + csvRows + ' ready</span>' +
-        (bad ? '<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-semibold">' + bad + ' invalid</span>' : '') +
-        (dup ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">' + dup + ' duplicate</span>' : '') +
-        (rows.length > 500 ? '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">first 500 of ' + rows.length + '</span>' : '') + '</div>';
-      html += '<div class="max-h-56 overflow-y-auto border border-gray-100 rounded-xl"><table class="w-full text-[11px]" data-no-sort><tbody class="divide-y divide-gray-100">' +
-        data.map(r => '<tr class="' + (r.ok ? '' : 'bg-red-50/60') + '"><td class="px-2.5 py-1.5 text-gray-800">' + (esc(r.name) || '<em class="text-gray-400">—</em>') + '</td><td class="px-2.5 py-1.5 text-gray-500 truncate max-w-[140px]">' + esc(r.email) + '</td><td class="px-2 py-1.5 text-right">' + (r.ok ? '<i class="fa-solid fa-check text-green-500"></i>' : '<span class="text-red-600">' + r.why + '</span>') + '</td></tr>').join('') +
-        '</tbody></table></div><p class="text-[10px] text-gray-400 mt-1.5">People who already have a certificate for this event are skipped automatically.</p>';
-      prev.innerHTML = html; prev.classList.remove('hidden');
-    });
-  }
-  csvInput.addEventListener('change', () => preview(csvInput.files[0]));
-  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('border-rarl-red'); }));
-  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('border-rarl-red'); }));
-  drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) { csvInput.files = e.dataTransfer.files; preview(csvInput.files[0]); } });
-
-  // ── CSV sub-mode toggle: Upload vs Paste ─────────────────────────────────
-  function updateCsvInputRequired() {
-    const isActive = actionInput.value === 'issue_csv';
-    document.getElementById('csv-input').required = isActive && csvMode === 'upload';
-  }
-
-  function setCsvMode(mode) {
-    csvMode = mode;
-    document.getElementById('csv-mode-input').value = mode;
-    const isUpload = mode === 'upload';
-    document.getElementById('csv-subpane-upload').classList.toggle('hidden', !isUpload);
-    document.getElementById('csv-subpane-paste').classList.toggle('hidden', isUpload);
-    document.querySelectorAll('.csv-mode-btn').forEach(b => {
-      const active = b.dataset.mode === mode;
-      b.className = 'csv-mode-btn flex-1 py-1.5 text-[11px] font-semibold rounded-md ' +
-        (active ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700');
-    });
-    updateCsvInputRequired();
-    try { localStorage.setItem('rarl-csv-mode', mode); } catch(e) {}
-  }
-  document.querySelectorAll('.csv-mode-btn').forEach(b => b.addEventListener('click', () => setCsvMode(b.dataset.mode)));
-  setCsvMode(csvMode);
-
-  // Paste area: live preview (reuses parseCsv + preview rendering)
-  const pasteArea  = document.getElementById('csv-paste-area');
-  const pastePrev  = document.getElementById('csv-paste-preview');
-  let pasteTimer;
-  function previewPaste(text) {
-    if (!text.trim()) { pastePrev.classList.add('hidden'); csvRows = 0; updateBtn('csv'); return; }
-    const rows = parseCsv(text);
-    const header = (rows.shift() || []).map(h => h.trim().toLowerCase());
-    const ni = NAME_H.map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-    const ei = EMAIL_H.map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-    if (ni < 0 || ei < 0) {
-      csvRows = 0; updateBtn('csv');
-      pastePrev.innerHTML = '<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700"><i class="fa-solid fa-triangle-exclamation"></i> Missing ' + (ni < 0 ? '<strong>name</strong>' : '') + (ni < 0 && ei < 0 ? ' and ' : '') + (ei < 0 ? '<strong>email</strong>' : '') + ' column. Found: ' + esc(header.filter(Boolean).join(', ') || 'nothing') + '</div>';
-      pastePrev.classList.remove('hidden'); return;
-    }
-    const seen = new Set(); let bad = 0, dup = 0;
-    const data = rows.slice(0, 500).map(r => {
-      const name = (r[ni] || '').trim(), email = (r[ei] || '').trim().toLowerCase();
-      const ok = name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-      const isDup = ok && seen.has(email); if (ok) seen.add(email);
-      if (!ok) bad++; else if (isDup) dup++;
-      return {name, email, ok: ok && !isDup, why: !ok ? (name ? 'invalid email' : 'missing name') : isDup ? 'duplicate' : ''};
-    });
-    csvRows = data.filter(r => r.ok).length;
-    updateBtn('csv');
-    let html = '<div class="flex flex-wrap gap-1.5 mb-2 text-[11px]"><span class="px-2 py-0.5 rounded-full bg-green-50 text-green-700 font-semibold">' + csvRows + ' ready</span>' +
-      (bad ? '<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-semibold">' + bad + ' invalid</span>' : '') +
-      (dup ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">' + dup + ' duplicate</span>' : '') +
-      (rows.length > 500 ? '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">first 500 of ' + rows.length + '</span>' : '') + '</div>';
-    html += '<div class="max-h-48 overflow-y-auto border border-gray-100 rounded-xl"><table class="w-full text-[11px]" data-no-sort><tbody class="divide-y divide-gray-100">' +
-      data.map(r => '<tr class="' + (r.ok ? '' : 'bg-red-50/60') + '"><td class="px-2.5 py-1.5 text-gray-800">' + (esc(r.name) || '<em class="text-gray-400">—</em>') + '</td><td class="px-2.5 py-1.5 text-gray-500 truncate max-w-[140px]">' + esc(r.email) + '</td><td class="px-2 py-1.5 text-right">' + (r.ok ? '<i class="fa-solid fa-check text-green-500"></i>' : '<span class="text-red-600">' + r.why + '</span>') + '</td></tr>').join('') +
-      '</tbody></table></div><p class="text-[10px] text-gray-400 mt-1.5">People who already have a certificate for this event are skipped automatically.</p>';
-    pastePrev.innerHTML = html; pastePrev.classList.remove('hidden');
-    markMembers(data.filter(r => r.ok));
-  }
-  // Tag rows that belong to registered members (via Check a list).
-  let memberReq = 0;
-  async function markMembers(list) {
-    const id = ++memberReq;
-    if (!list.length) return;
-    const fd = new FormData();
-    fd.append('acsrf', document.querySelector('#issue-form [name=acsrf]').value);
-    fd.append('json', '1');
-    fd.append('list', list.map(r => r.email).join('\n'));
-    let res;
-    try { res = await (await fetch('member-check.php', {method: 'POST', body: fd})).json(); } catch (e) { return; }
-    if (id !== memberReq) return;
-    const st = {}; res.forEach(r => st[r.email] = r.status);
-    let n = 0;
-    pastePrev.querySelectorAll('tbody tr').forEach(tr => {
-      const td = tr.children[1], s = st[(td?.textContent || '').trim().toLowerCase()];
-      if (!s) return;
-      n++;
-      td.insertAdjacentHTML('beforeend', ' <span class="ml-1 px-1.5 rounded-full text-[10px] font-semibold ' + (s === 'active' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700') + '">' + (s === 'active' ? 'Member' : s) + '</span>');
-    });
-    pastePrev.querySelector('div')?.insertAdjacentHTML('beforeend', '<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">' + n + ' registered · ' + (list.length - n) + ' not</span>');
-  }
-  pasteArea?.addEventListener('input', () => { clearTimeout(pasteTimer); pasteTimer = setTimeout(() => previewPaste(pasteArea.value), 350); });
-
-  form.addEventListener('submit', e => {
-    if (actionInput.value !== 'issue_csv') return;
-    if (csvMode === 'upload' && csvInput.files[0] && csvRows === 0) {
-      e.preventDefault(); e.stopImmediatePropagation(); rarlToast('The CSV has no valid rows to issue.', 'error');
-    } else if (csvMode === 'paste' && !pasteArea?.value.trim()) {
-      e.preventDefault(); e.stopImmediatePropagation(); rarlToast('Paste some CSV text first.', 'error');
-    } else if (csvMode === 'paste' && csvRows === 0 && pasteArea?.value.trim()) {
-      e.preventDefault(); e.stopImmediatePropagation(); rarlToast('The pasted CSV has no valid rows to issue.', 'error');
-    }
-  }, true);
 })();
 </script>
+<?php endif; ?>
 
 <?php if ($view === 'history'):
   adminModalOpen('regen-modal', 'Regenerate certificate', '<span id="regen-sub"></span>', ['form' => true, 'width' => '640px', 'form_attrs' => 'id="regen-form"']); ?>

@@ -203,7 +203,7 @@ function htmlAdminHead(string $title): void {
   .rarl-auto-label{display:block;font-size:.8125rem;font-weight:500;color:var(--fg);margin:.25rem 0 .35rem}
   .rarl-nav-count{margin-left:auto;min-width:1.25rem;height:1.25rem;padding:0 .35rem;border-radius:999px;background:var(--primary);color:#fff;font-size:.6875rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 </style>
-' . stylesHeadHtml(true, '../') . '
+' . stylesHeadHtml(true, '../') . fastNavHtml('../') . '
 <link rel="stylesheet" href="../assets/admin-look.css?v=' . (int)@filemtime(__DIR__ . '/../assets/admin-look.css') . '"/>
 </head><body class="bg-gray-100 text-gray-900 min-h-screen">
 <script>
@@ -428,8 +428,9 @@ function htmlAdminHead(string $title): void {
         return {label: a.textContent.trim(), href: a.getAttribute("href"), icon: (a.querySelector("i") || {}).className || "fa-solid fa-arrow-right", group: "Go to"};
       });
       return links.concat([
-        {label: "New certificate / ID card template", href: "templates.php#new", icon: "fa-solid fa-pen-ruler", group: "Actions"},
-        {label: "Issue certificates", href: "certificates.php", icon: "fa-solid fa-trophy", group: "Actions"},
+        {label: "Certificate and ID card designs", href: "templates.php", icon: "fa-solid fa-pen-ruler", group: "Actions"},
+        {label: "Membership certificates", href: "membership-certificates.php", icon: "fa-solid fa-certificate", group: "Actions"},
+        {label: "Make certificates", href: "certificates.php", icon: "fa-solid fa-trophy", group: "Actions"},
         {label: "Compose email", href: "compose-email.php", icon: "fa-solid fa-envelope-open-text", group: "Actions"},
         {label: "Open public site", href: "../index.php", icon: "fa-solid fa-earth-americas", group: "Actions"}
       ]);
@@ -511,10 +512,8 @@ function adminSidebar(string $active = ''): void {
             'people'       => ['people.php',         '<i class="fa-solid fa-people-group"></i>', 'Leadership'],
         ],
         'Certificates & cards' => [
-            'certificates' => ['certificates.php',   '<i class="fa-solid fa-award"></i>', 'Event certificates'],
-            'membership-certs' => ['membership-certificates.php', '<i class="fa-solid fa-certificate"></i>', 'Membership certificates'],
+            'certificates' => ['certificates.php',   '<i class="fa-solid fa-award"></i>', 'Certificates'],
             'id-cards'     => ['id-cards.php',       '<i class="fa-solid fa-id-card"></i>', 'ID cards'],
-            'templates'    => ['templates.php',      '<i class="fa-solid fa-swatchbook"></i>', 'Designs'],
         ],
         'Email' => [
             'inbox'        => ['inbox.php',          '<i class="fa-solid fa-inbox"></i>', 'Inbox'],
@@ -532,8 +531,10 @@ function adminSidebar(string $active = ''): void {
             'backup'       => ['backup.php',         '<i class="fa-solid fa-cloud-arrow-down"></i>', 'Backup'],
         ],
     ];
+    // The certificate pages share one menu item; certTabs() moves between them.
+    $active = ['membership-certs' => 'certificates', 'templates' => 'certificates'][$active] ?? $active;
     echo '<div id="admin-backdrop" onclick="toggleAdminSidebar()" class="fixed inset-0 bg-black/40 z-30 hidden md:hidden"></div>
-    <aside id="admin-sidebar" class="w-64 md:w-60 flex-shrink-0 h-screen fixed top-0 left-0 z-40 p-2 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+    <aside id="admin-sidebar" data-stay="sidebar" class="w-64 md:w-60 flex-shrink-0 h-screen fixed top-0 left-0 z-40 p-2 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
     <div class="app-sidebar-panel">
     <div class="px-4 pt-4 pb-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -566,11 +567,26 @@ function adminSidebar(string $active = ''): void {
     </div>
     </aside>
     <script>
+      // The menu keeps its scroll position from page to page.
+      (function () {
+        var n = document.querySelector("#admin-sidebar nav"), k = "rarl-admin-nav";
+        function restore() { try { n.scrollTop = +sessionStorage.getItem(k) || 0; } catch (e) {} }
+        restore();
+        addEventListener("pagehide", function () { try { sessionStorage.setItem(k, n.scrollTop); } catch (e) {} });
+      })();
       function toggleAdminSidebar() {
         document.getElementById("admin-sidebar").classList.toggle("-translate-x-full");
         document.getElementById("admin-backdrop").classList.toggle("hidden");
       }
     </script>';
+}
+
+// Tabs across the certificate pages.
+function certTabs(string $on): string {
+    $h = '<link rel="stylesheet" href="../assets/cert-make.css?v=' . (int)@filemtime(__DIR__ . '/../assets/cert-make.css') . '"/><nav class="rarl-tabs mb-6 w-fit max-w-full overflow-x-auto" aria-label="Certificates">';
+    foreach (['make' => ['certificates.php', 'Make'], 'made' => ['certificates.php?view=history', 'History'], 'membership' => ['membership-certificates.php', 'Membership'], 'designs' => ['templates.php', 'Designs']] as $k => [$href, $label])
+        $h .= '<a href="' . $href . '" class="whitespace-nowrap' . ($k === $on ? ' on" aria-current="page' : '') . '">' . $label . '</a>';
+    return $h . '</nav>';
 }
 
 // Forms with data-dup="<kind>" warn before the same thing is posted twice.
