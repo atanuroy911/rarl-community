@@ -6,20 +6,15 @@
  * and a new version or a hidden talk takes effect on the blog by itself.
  */
 
-function blogKey(): string { return hash_hmac('sha256', 'blog-password:' . SECRET_SALT, appSecret(), true); }
-
 /** ['url','user','pass','status','category','categories'], or null when the blog isn't connected. */
 function blogConfig(): ?array {
     $c = json_decode(setting('blog_share', ''), true);
     if (!is_array($c) || empty($c['pass'])) return null;
-    $raw = base64_decode($c['pass']);
-    $pass = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', blogKey(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
-    return $pass === false ? null : ['pass' => $pass] + $c;
+    $pass = secretOpen($c['pass'], 'blog-password');
+    return $pass === null ? null : ['pass' => $pass] + $c;
 }
 function blogSave(array $c): void {
-    $iv = random_bytes(12);
-    $enc = openssl_encrypt($c['pass'], 'aes-256-gcm', blogKey(), OPENSSL_RAW_DATA, $iv, $tag);
-    settingSet('blog_share', json_encode(['pass' => base64_encode($iv . $tag . $enc)] + $c));
+    settingSet('blog_share', json_encode(['pass' => secretSeal($c['pass'], 'blog-password')] + $c));
 }
 function blogHost(array $c): string { return (string)preg_replace('/^www\./', '', (string)parse_url($c['url'], PHP_URL_HOST)); }
 

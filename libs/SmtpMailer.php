@@ -29,6 +29,22 @@ class SmtpMailer {
      * @throws RuntimeException on any SMTP failure
      */
     public function send(string $fromEmail, string $fromName, string $to, string $toName, string $subject, string $htmlBody, array $attachments = []): void {
+        $sock = $this->open();
+        $this->command($sock, "MAIL FROM:<{$fromEmail}>", '250');
+        $this->command($sock, "RCPT TO:<{$to}>", ['250', '251']);
+        $this->command($sock, 'DATA', '354');
+
+        [$headers, $body] = self::buildMime($fromEmail, $fromName, $to, $toName, $subject, $htmlBody, $attachments);
+        $body = str_replace("\n.", "\n..", $body); // dot-stuffing
+        $message = implode("\r\n", $headers) . "\r\n\r\n" . $body . "\r\n.";
+        $this->command($sock, $message, '250');
+
+        $this->command($sock, 'QUIT', '221');
+        fclose($sock);
+    }
+
+    /** Connects and signs in. */
+    private function open() {
         $transport = $this->secure === 'ssl' ? 'ssl://' . $this->host : $this->host;
         $this->log = [];
         $sock = @stream_socket_client("{$transport}:{$this->port}", $errno, $errstr, $this->timeout);
@@ -49,16 +65,27 @@ class SmtpMailer {
         $this->command($sock, 'AUTH LOGIN', '334');
         $this->command($sock, base64_encode($this->user), '334');
         $this->command($sock, base64_encode($this->pass), '235');
+        return $sock;
+    }
 
+    /** Signs in and leaves again: are these details right? */
+    public function check(): void {
+        $sock = $this->open();
+        $this->command($sock, 'QUIT', '221');
+        fclose($sock);
+    }
+
+    /** Sends a finished message (headers and body) to every recipient, as one delivery. */
+    public function sendRaw(string $fromEmail, array $recipients, string $raw): void {
+        foreach ([$fromEmail, ...$recipients] as $a) if (!preg_match('/^[^\s<>]+@[^\s<>]+$/', $a)) throw new RuntimeException("“{$a}” is not an email address.");
+        $sock = $this->open();
         $this->command($sock, "MAIL FROM:<{$fromEmail}>", '250');
-        $this->command($sock, "RCPT TO:<{$to}>", ['250', '251']);
+        foreach ($recipients as $to) {
+            try { $this->command($sock, "RCPT TO:<{$to}>", ['250', '251']); }
+            catch (RuntimeException $e) { throw new RuntimeException("The mail server won't deliver to {$to}, so nothing was sent. " . trim(preg_replace('/^.*got: /s', '', $e->getMessage()))); }
+        }
         $this->command($sock, 'DATA', '354');
-
-        [$headers, $body] = self::buildMime($fromEmail, $fromName, $to, $toName, $subject, $htmlBody, $attachments);
-        $body = str_replace("\n.", "\n..", $body); // dot-stuffing
-        $message = implode("\r\n", $headers) . "\r\n\r\n" . $body . "\r\n.";
-        $this->command($sock, $message, '250');
-
+        $this->command($sock, preg_replace('/^\./m', '..', rtrim($raw, "\r\n")) . "\r\n.", '250');
         $this->command($sock, 'QUIT', '221');
         fclose($sock);
     }
@@ -138,7 +165,10 @@ class SmtpMailer {
     private function command($sock, string $cmd, string|array $expectCodes): string {
         $shown = str_contains($cmd, "\r\n") ? '[message ' . strlen($cmd) . ' bytes]' : ($this->pass !== '' && $cmd === base64_encode($this->pass) ? '[password]' : $cmd);
         $this->log[] = 'C: ' . $shown;
-        fwrite($sock, $cmd . "\r\n");
+        for ($out = $cmd . "\r\n", $i = 0, $len = strlen($out); $i < $len; $i += $w) {   // large messages go out in pieces
+            $w = @fwrite($sock, substr($out, $i, 65536));
+            if (!$w) throw new RuntimeException('Connection closed while sending');
+        }
         return $this->expect($sock, $expectCodes);
     }
 }

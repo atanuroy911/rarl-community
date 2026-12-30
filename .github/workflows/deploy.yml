@@ -71,6 +71,42 @@ jobs:
       - name: Duplicate warnings and blog sharing
         run: php tests/features.php
 
+      # Dovecot laid out as on cPanel: every folder below INBOX.
+      - name: Inbox (reading, cleaning, writing and a real mail server)
+        run: |
+          sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq dovecot-imapd > /tmp/apt.txt || { cat /tmp/apt.txt; exit 1; }
+          sudo systemctl stop dovecot || true
+          mkdir -p /tmp/mail
+          cat > /tmp/dovecot.conf <<EOF
+          protocols = imap
+          listen = 127.0.0.1
+          base_dir = /tmp/dovecot-run/
+          log_path = /tmp/dovecot.log
+          ssl = no
+          disable_plaintext_auth = no
+          mail_location = maildir:/tmp/mail/%u
+          passdb {
+            driver = static
+            args = password=pw1
+          }
+          userdb {
+            driver = static
+            args = uid=$(id -u) gid=$(id -g) home=/tmp/mail/%u
+          }
+          namespace inbox {
+            inbox = yes
+            prefix = INBOX.
+            separator = .
+          }
+          service imap-login {
+            inet_listener imap {
+              port = 3143
+            }
+          }
+          EOF
+          sudo dovecot -c /tmp/dovecot.conf
+          MAIL_TEST_IMAP=127.0.0.1:3143 php tests/mail.php || { sudo cat /tmp/dovecot.log; exit 1; }
+
   deploy:
     needs: checks
     if: github.event_name != 'pull_request'

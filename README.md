@@ -41,6 +41,15 @@ Admin → Talks & slides → Connect the blog. Uses the WordPress REST API with 
 password (Wordfence must allow those), stored encrypted in `settings`. New public talks are then posted with
 the viewer embedded. See `libs/BlogShare.php`.
 
+## Admin inbox
+Admin → Inbox reads and answers the lab's mailboxes over IMAP and SMTP, in plain PHP (no PHP `imap`
+extension, no other software). Mail stays on the mail server; only the connection details are stored,
+with the password encrypted. The key's second half is `.rarl-key.php`, made on the server on first use
+and never committed: if it is lost, enter the mailbox passwords again. Connected mailboxes can also be
+chosen as the sender in Send email and Newsletter. See `libs/Mailboxes.php`, `libs/ImapClient.php`,
+`libs/MailMessage.php`. `php tests/mail.php` checks it; set `MAIL_TEST_IMAP=host:port` to include a
+test IMAP server with the account `info@rarl.test` / `pw1` (its folders are emptied).
+
 ## Talks & slides (view-only)
 
 Admin → Talks & slides turns PDFs into page pictures in the browser and uploads only

@@ -343,8 +343,27 @@ function certEmailAttachment(string $pdfPath, string $certNo, string $name): arr
 // inboxes instead of spam. Falls back to PHP's mail() if SMTP isn't set up.
 // $attachments: array of ['path' => '/abs/file.pdf', 'filename' => 'Certificate.pdf']
 // — e.g. for emailing certificate PDFs alongside the download-link flow.
-function sendEmail(string $to, string $toName, string $subject, string $htmlBody, array $attachments = []): bool {
+// $mailboxId: send from a mailbox connected in Admin → Inbox instead of the site address;
+// $headers: extra 'Name: value' lines, used with a mailbox only.
+function sendEmail(string $to, string $toName, string $subject, string $htmlBody, array $attachments = [], int $mailboxId = 0, array $headers = []): bool {
     require_once __DIR__ . '/libs/SmtpMailer.php';
+
+    if ($mailboxId) {
+        try {
+            if (!$box = mailbox($mailboxId)) throw new RuntimeException('The mailbox this was to be sent from is no longer connected.');
+            $files = [];
+            foreach ($attachments as $a) if (is_file($a['path'])) $files[] = ['name' => $a['filename'] ?? basename($a['path']), 'mime' => $a['mime'] ?? (function_exists('mime_content_type') ? (mime_content_type($a['path']) ?: '') : ''), 'data' => (string)file_get_contents($a['path'])];
+            $plain = fn(string $s) => html_entity_decode($s, ENT_QUOTES, 'UTF-8');
+            mailboxSmtp($box)->sendRaw($box['email'], [$to], mailBuild(['from' => ['name' => $box['name'], 'email' => $box['email']], 'to' => [['name' => $plain($toName), 'email' => $to]],
+                'subject' => $plain($subject), 'html' => $htmlBody, 'files' => $files, 'headers' => $headers]));
+            emailLogSend();
+            return true;
+        } catch (Throwable $e) {
+            error_log('Mailbox send failed: ' . $e->getMessage());
+            $GLOBALS['rarl_mail_error'] = $e->getMessage();
+            return false;
+        }
+    }
 
     if (SMTP_HOST !== '') {
         try {
@@ -474,7 +493,7 @@ function newEmailBatch(): string {
 // Returns true when queued; if the queue table can't be used it sends right
 // away instead, so callers never lose an email.
 function queueEmail(string $batch, string $label, string $to, string $toName, string $subject, string $htmlBody,
-                    array $attachments = [], ?string $onSent = null, ?string $rawHeaders = null): bool {
+                    array $attachments = [], ?string $onSent = null, ?string $rawHeaders = null, int $mailboxId = 0): bool {
     if (!emailQueueReady()) {
         $ok = $rawHeaders !== null ? @mail($to, $subject, $htmlBody, $rawHeaders) : sendEmail($to, $toName, $subject, $htmlBody, $attachments);
         if ($ok && $onSent) emailQueueRunHook($onSent);
@@ -483,6 +502,7 @@ function queueEmail(string $batch, string $label, string $to, string $toName, st
     db()->prepare("INSERT INTO email_queue (batch, batch_label, to_email, to_name, subject, body, attachments, headers, on_sent) VALUES (?,?,?,?,?,?,?,?,?)")
         ->execute([$batch, mb_substr($label, 0, 255), $to, mb_substr($toName, 0, 255), mb_substr($subject, 0, 500), $htmlBody,
                    $attachments ? json_encode($attachments) : null, $rawHeaders, $onSent]);
+    if ($mailboxId) db()->prepare('UPDATE email_queue SET mailbox_id = ? WHERE id = ?')->execute([$mailboxId, db()->lastInsertId()]);
     return true;
 }
 
@@ -523,9 +543,11 @@ function processEmailQueue(int $limit = 8, int $maxSeconds = 15): array {
         $GLOBALS['rarl_mail_error'] = null;
         $attachments = json_decode($r['attachments'] ?? '', true) ?: [];
         $attachments = array_values(array_filter($attachments, fn($a) => !empty($a['path']) && file_exists($a['path'])));
-        $ok = $r['headers'] !== null
+        $ok = !empty($r['mailbox_id'])
+            ? sendEmail($r['to_email'], $r['to_name'], $r['subject'], $r['body'], $attachments, (int)$r['mailbox_id'], preg_grep('/^List-/i', preg_split('/\r\n/', (string)$r['headers'])))
+            : ($r['headers'] !== null
             ? @mail($r['to_email'], $r['subject'], $r['body'], $r['headers'])
-            : sendEmail($r['to_email'], $r['to_name'], $r['subject'], $r['body'], $attachments);
+            : sendEmail($r['to_email'], $r['to_name'], $r['subject'], $r['body'], $attachments));
         if ($ok) {
             $pdo->prepare("UPDATE email_queue SET status = 'sent', sent_at = NOW(), attempts = attempts + 1, last_error = NULL WHERE id = ?")->execute([$r['id']]);
             if ($r['on_sent']) emailQueueRunHook($r['on_sent']);
@@ -1218,7 +1240,11 @@ require_once __DIR__ . '/premade-templates.php';
 require_once __DIR__ . '/standing.php';
 require_once __DIR__ . '/libs/SlideDecks.php';
 require_once __DIR__ . '/libs/DuplicateCheck.php';
+require_once __DIR__ . '/libs/Secrets.php';
 require_once __DIR__ . '/libs/BlogShare.php';
+require_once __DIR__ . '/libs/ImapClient.php';
+require_once __DIR__ . '/libs/MailMessage.php';
+require_once __DIR__ . '/libs/Mailboxes.php';
 
 function dbTablesExist(): bool {
     try {
@@ -2242,7 +2268,7 @@ function purgeDatabase(): void {
         'event_registrations', 'event_guest_registrations', 'events',
         'certificates', 'certificate_templates',
         'member_emails', 'otp_codes', 'members',
-        'newsletters', 'resources', 'resource_categories', 'talks',
+        'newsletters', 'mailboxes', 'resources', 'resource_categories', 'talks',
         'announcements', 'partnership_tiers', 'membership_plans',
         'regional_sections', 'people', 'settings',
     ];

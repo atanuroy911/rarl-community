@@ -71,7 +71,7 @@ echo "Admin pages"
 A="$WORK/admin.jar"
 curl -s -c "$A" -b "$A" -o /dev/null -d "step=password&u=admin&p=ci-admin" "$BASE/admin/login.php"
 if part admin; then for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php resources.php people.php \
-         certificates.php "certificates.php?view=history" membership-certificates.php templates.php newsletter.php compose-email.php email-queue.php email-check.php \
+         certificates.php "certificates.php?view=history" membership-certificates.php templates.php inbox.php newsletter.php compose-email.php email-queue.php email-check.php \
          settings.php security.php partnerships.php plans.php migrate.php backup.php standing.php "standing.php?show=below" id-cards.php "id-cards.php?show=nophoto"; do
   check admin "$A" "admin/$p"
 done; else check admin "$A" admin/index.php; fi
@@ -140,6 +140,12 @@ AT=$(curl -s -b "$A" "$BASE/admin/talks.php" -o "$WORK/talks.html"; grep -o 'nam
 has 'CI Public Webinar' -b "$A" -d "acsrf=$AT&dup_kind=event" --data-urlencode "ev_title=CI public webinar" "$BASE/admin/duplicates.php" || fail "a duplicate event was not noticed"
 has '"matches":[]' -b "$A" -d "acsrf=$AT&dup_kind=event" --data-urlencode "ev_title=Something entirely new" "$BASE/admin/duplicates.php" || fail "a new event was called a duplicate"
 want "duplicate check without signing in" 302 "$(code -d "dup_kind=event&ev_title=x" "$BASE/admin/duplicates.php")"
+
+echo "Inbox"
+want "inbox without signing in" 302 "$(code "$BASE/admin/inbox-api.php?do=list&box=1")"
+want "inbox request without its token" 403 "$(code -b "$A" -d "do=list&box=1" "$BASE/admin/inbox-api.php")"
+has 'ci@example.com' -b "$A" -d "acsrf=$AT&do=people&q=ci" "$BASE/admin/inbox-api.php" || fail "the inbox does not suggest members"
+want "a mailbox that is not connected" 404 "$(code -b "$A" -d "acsrf=$AT&do=list&box=999" "$BASE/admin/inbox-api.php")"
 fi
 
 if grep -qE 'PHP (Fatal|Parse)' "$WORK/server.log"; then fail "server log has PHP errors:"; grep -E 'PHP (Fatal|Parse)' "$WORK/server.log" | head -5; fi

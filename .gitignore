@@ -27,3 +27,6 @@ Thumbs.db
 
 # Built on every deploy (tools/build-css.sh)
 assets/css/
+
+# Key made on each server for stored passwords (libs/Secrets.php)
+.rarl-key.php

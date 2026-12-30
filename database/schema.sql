@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS `email_queue` (
   `attachments` text DEFAULT NULL,
   `headers` text DEFAULT NULL,
   `on_sent` varchar(100) DEFAULT NULL,
+  `mailbox_id` int(11) DEFAULT NULL COMMENT 'send from this mailbox, NULL = site address',
   `status` enum('queued','sending','sent','failed','cancelled') NOT NULL DEFAULT 'queued',
   `attempts` tinyint(4) NOT NULL DEFAULT 0,
   `last_error` varchar(500) DEFAULT NULL,
@@ -378,6 +379,24 @@ CREATE TABLE IF NOT EXISTS `people` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `mailboxes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `email` varchar(255) NOT NULL,
+  `name` varchar(120) NOT NULL DEFAULT '' COMMENT 'sender name people see',
+  `username` varchar(255) NOT NULL,
+  `password_enc` varchar(1000) NOT NULL COMMENT 'encrypted, see libs/Secrets.php',
+  `imap_host` varchar(255) NOT NULL,
+  `imap_port` int(11) NOT NULL DEFAULT 993,
+  `imap_secure` varchar(4) NOT NULL DEFAULT 'ssl',
+  `smtp_host` varchar(255) NOT NULL,
+  `smtp_port` int(11) NOT NULL DEFAULT 465,
+  `smtp_secure` varchar(4) NOT NULL DEFAULT 'ssl',
+  `signature` text DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `publications` (

@@ -516,6 +516,7 @@ function adminSidebar(string $active = ''): void {
             'templates'    => ['templates.php',      '<i class="fa-solid fa-swatchbook"></i>', 'Designs'],
         ],
         'Email' => [
+            'inbox'        => ['inbox.php',          '<i class="fa-solid fa-inbox"></i>', 'Inbox'],
             'newsletter'   => ['newsletter.php',     '<i class="fa-solid fa-envelope"></i>', 'Newsletter'],
             'compose'      => ['compose-email.php',  '<i class="fa-solid fa-envelope-open-text"></i>', 'Send email'],
             'email-queue'  => ['email-queue.php',    '<i class="fa-solid fa-paper-plane"></i>', 'Outbox'],

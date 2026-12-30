@@ -66,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
     $subject   = clean($in['subject']);
     $bodyMd    = $in['body'];
     $submit    = $_POST['submit_action'] ?? 'preview';
+    $from      = mailbox((int)($_POST['mailbox_id'] ?? 0)) ? (int)$_POST['mailbox_id'] : 0;
     $recipients = composeRecipients($pdo, $in);
     $bodyHtml = markdownToHtml($bodyMd);
 
@@ -74,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
     } elseif ($submit === 'test') {
         $memberName = 'there';
         ob_start(); require dirname(__DIR__) . '/emails/admin-message.php'; $emailBody = ob_get_clean();
-        $ok = sendEmail(ADMIN_EMAIL, 'RARL Admin', '[TEST] ' . $subject, $emailBody);
+        $ok = sendEmail(ADMIN_EMAIL, 'RARL Admin', '[TEST] ' . $subject, $emailBody, [], $from);
         $_SESSION['flash'] = $ok ? ['type' => 'success', 'msg' => 'Test email sent to ' . ADMIN_EMAIL . '.'] : ['type' => 'error', 'msg' => 'The test email could not be sent — check the mail settings.'];
         $result = ['count' => count($recipients)];
     } elseif (!$recipients) {
@@ -84,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
         foreach ($recipients as $r) {
             $memberName = $r['name'] ?: $r['email'];
             ob_start(); require dirname(__DIR__) . '/emails/admin-message.php'; $emailBody = ob_get_clean();
-            if (queueEmail($batch, 'Email — ' . $subject, $r['email'], $memberName, $subject, $emailBody)) $sent++;
+            if (queueEmail($batch, 'Email — ' . $subject, $r['email'], $memberName, $subject, $emailBody, [], null, null, $from)) $sent++;
         }
         $_SESSION['flash'] = ['type' => 'success', 'msg' => "Queued {$sent} email(s) — sending in the background. Progress shows bottom-right."];
         header('Location: compose-email.php'); exit;
@@ -132,6 +133,7 @@ adminWrap(function() use ($sections, $plans, $events, $result, $in) {
       </div>
       <p class="text-xs text-gray-500 mt-2" id="rcpt"><i class="fa-solid fa-users"></i> <span>—</span></p>
     </div>
+    <?= mailboxFromSelect((int)($_POST['mailbox_id'] ?? 0)) ?>
     <div><label class="rarl-label">Subject</label><input name="subject" required class="rarl-input" value="<?= ex($in['subject']) ?>"/></div>
     <div>
       <div class="flex items-center justify-between"><label class="rarl-label">Message <span class="font-normal text-gray-400">— Markdown: **bold**, _italic_, [link](https://…), - lists</span></label></div>

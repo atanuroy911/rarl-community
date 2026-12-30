@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
             $headers .= "From: " . MAIL_FROM_NAME . " <" . MAIL_FROM_EMAIL . ">\r\n";
             $headers .= "Reply-To: " . MAIL_REPLY_TO . "\r\n";
             $headers .= "List-Unsubscribe: <" . SITE_URL . "/unsubscribe.php?token=" . urlencode($r['unsubscribe_token']) . ">";
-            if (queueEmail($batch, 'Newsletter — ' . $newsletter['subject'], $r['email'], $recipientName, $newsletter['subject'], $emailBody, [], 'nl:' . (int)$newsletter['id'], $headers)) $sent++; else $failed++;
+            if (queueEmail($batch, 'Newsletter — ' . $newsletter['subject'], $r['email'], $recipientName, $newsletter['subject'], $emailBody, [], 'nl:' . (int)$newsletter['id'], $headers, mailbox((int)($_POST['mailbox_id'] ?? 0)) ? (int)$_POST['mailbox_id'] : 0)) $sent++; else $failed++;
         }
 
         // recipient_count climbs as the queue delivers (see the "nl:" queue hook).
@@ -116,6 +116,7 @@ adminWrap(function() use ($newsletters, $segCounts, $totalNL, $editing) {
             class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red transition"/>
         </div>
 
+        <?= mailboxFromSelect((int)($_POST['mailbox_id'] ?? 0)) ?>
         <div>
           <label class="block text-xs font-semibold text-gray-700 mb-1.5">Recipient Segment</label>
           <div class="grid grid-cols-3 gap-3">
