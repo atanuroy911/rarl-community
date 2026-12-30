@@ -17,10 +17,9 @@ echo htmlHead('Partner With Us', false, ['description' => 'Partner with the Robo
 <?= publicNav('partners') ?>
 
 <!-- Hero -->
-<section class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+<section class="rarl-pagehead">
   <div class="max-w-5xl mx-auto px-6 py-7 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">Partnerships</p>
       <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Partner with RARL</h1>
       <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl"><?= ex($set['partner_page_intro'] ?? '') ?></p>
     </div>
@@ -54,7 +53,7 @@ echo htmlHead('Partner With Us', false, ['description' => 'Partner with the Robo
   </div>
 
   <!-- Free membership CTA -->
-  <div class="rounded-2xl p-10 mb-10 text-center" style="background:linear-gradient(135deg,<?= BRAND_INK ?> 0%,<?= BRAND_INK_SOFT ?> 100%);">
+  <div class="rounded-2xl p-10 mb-10 text-center" style="background:#2e2b28">
     <span class="inline-flex items-center gap-2 bg-red-900/30 border border-red-700/40 text-red-300 text-xs font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-4"><i class="fa-solid fa-gift"></i> Free Membership</span>
     <h2 class="font-heading font-black text-2xl md:text-3xl text-white mb-3">RARL membership is free and open to all researchers and labs</h2>
     <p class="text-white/60 text-sm max-w-lg mx-auto mb-6">No tiers, no pricing — just join and get full access to the community, learning resources, and certificates.</p>

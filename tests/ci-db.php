@@ -42,3 +42,19 @@ $mk(['title' => 'CI Public Webinar', 'visibility' => 'public', 'online_url' => '
 $mk(['title' => 'CI Link-only Workshop', 'type' => 'workshop', 'visibility' => 'unlisted', 'share_token' => 'c1c1c1c1c1c1c1c1c1c1c1c1', 'location' => 'CI Lab', 'capacity' => 1]);
 $mk(['title' => 'CI Members Seminar', 'type' => 'seminar', 'visibility' => 'members_only']);
 echo "Test events created\n";
+
+// View-only talks: 1 public with a watermark, 2 members only, 3 hidden. Each has two drawn pages.
+foreach ([['CI Swarm Robotics', 'public', 1], ['CI Members Talk', 'member', 1], ['CI Hidden Talk', 'public', 0]] as [$title, $access, $pub]) {
+    $key = bin2hex(random_bytes(16));
+    mkdir(talkDir($key), 0755, true);
+    foreach ([1, 2] as $n) {
+        $im = imagecreatetruecolor(1600, 900);
+        imagefill($im, 0, 0, imagecolorallocate($im, 245, 245, 240));
+        imagestring($im, 5, 60, 60, "$title, slide $n", imagecolorallocate($im, 30, 30, 30));
+        imagejpeg($im, talkPagePath($key, $n), 88); imagejpeg(imagescale($im, 360), talkPagePath($key, $n, true), 80);
+        if ($n === 1) imagejpeg(imagescale($im, 1000), talkDir($key) . '/cover.jpg', 84);
+    }
+    db()->prepare("INSERT INTO talks (slug, title, speaker_name, event_id, storage_key, page_count, access_level, is_published) VALUES (?,?,'Ci Speaker',1,?,2,?,?)")
+        ->execute([talkUniqueSlug($title), $title, $key, $access, $pub]);
+}
+echo "Test talks created\n";

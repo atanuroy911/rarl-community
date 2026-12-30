@@ -215,10 +215,9 @@ echo htmlHead('Updates', false, ['description' => 'News, announcements and highl
 $tab = ($_GET['tab'] ?? '') === 'announcements' || !$isMember ? 'announcements' : 'posts';
 ?>
 <?= publicNav('community') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
-  <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
+  <div class="rarl-pagehead">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-      <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">From the RARL team</p>
       <h1 class="font-heading font-bold text-2xl text-gray-900 dark:text-white">Updates</h1>
       <p class="text-sm text-gray-500 mt-1 max-w-2xl"><?= ex($feedIntro) ?></p>
       <nav class="flex gap-6 mt-4 text-sm font-semibold" aria-label="Updates sections">
@@ -278,15 +277,14 @@ $tab = ($_GET['tab'] ?? '') === 'announcements' || !$isMember ? 'announcements' 
       </section>
       <?php endif; ?>
 
-      <section class="rounded-2xl p-5 text-white bg-rarl-navy relative overflow-hidden">
-        <div class="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_100%_0%,#CC0703,transparent_55%)]"></div>
+      <section class="rarl-panel p-5 text-gray-900 dark:text-white">
         <div class="relative">
           <h2 class="font-heading font-bold text-sm">RARL worldwide</h2>
           <div class="grid grid-cols-2 gap-3 mt-3">
-            <div><div class="font-heading font-black text-2xl"><?= number_format($communityStats['members']) ?></div><div class="text-white/60 text-xs">Members</div></div>
-            <div><div class="font-heading font-black text-2xl"><?= number_format($communityStats['countries']) ?></div><div class="text-white/60 text-xs">Countries</div></div>
+            <div><div class="font-heading font-black text-2xl"><?= number_format($communityStats['members']) ?></div><div class="text-gray-500 text-xs">Members</div></div>
+            <div><div class="font-heading font-black text-2xl"><?= number_format($communityStats['countries']) ?></div><div class="text-gray-500 text-xs">Countries</div></div>
           </div>
-          <a href="people.php" class="inline-block mt-4 text-xs font-semibold text-white/80 hover:text-white">Leadership &amp; chapters →</a>
+          <a href="people.php" class="inline-block mt-4 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red">Leadership &amp; chapters →</a>
         </div>
       </section>
 

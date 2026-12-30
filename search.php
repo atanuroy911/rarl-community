@@ -13,12 +13,12 @@ $isMember = !empty($_SESSION['member_id']);
 $q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 100));
 $results = mb_strlen($q) >= 2 ? rarlFeedItems(null, $isMember, 60, $q) : [];
 $kinds = array_count_values(array_column($results, 'kind'));
-$labels = ['announcement' => 'Announcements', 'event' => 'Events', 'resource' => 'Learning', 'post' => 'Team updates', 'newsletter' => 'Newsletters'];
+$labels = ['announcement' => 'Announcements', 'event' => 'Events', 'resource' => 'Resources', 'talk' => 'Slides', 'video' => 'Recordings', 'publication' => 'Research', 'post' => 'Team updates', 'newsletter' => 'Newsletters'];
 
 echo htmlHead($q !== '' ? 'Search: ' . $q : 'Search');
 ?>
 <?= publicNav('search') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
   <main class="max-w-3xl mx-auto px-4 sm:px-6 py-8">
     <form action="search.php" method="GET" role="search" class="relative">
       <label for="search-q" class="sr-only">Search RARL</label>
@@ -29,7 +29,7 @@ echo htmlHead($q !== '' ? 'Search: ' . $q : 'Search');
 
     <?php if ($q === ''): ?>
     <div class="mt-10 grid sm:grid-cols-3 gap-3">
-      <?php foreach ([['events.php', 'fa-calendar-days', 'Events', 'Webinars, workshops, hackathons'], ['resources.php', 'fa-graduation-cap', 'Learning', 'Courses, talks, reading lists'], ['community.php', 'fa-newspaper', 'Updates', 'News and announcements']] as [$u, $i, $t, $s]): ?>
+      <?php foreach ([['events.php', 'fa-calendar-days', 'Events', 'Webinars, workshops, hackathons'], ['resources.php', 'fa-book-open', 'Resources', 'Slides, recordings, reading lists'], ['community.php', 'fa-newspaper', 'Updates', 'News and announcements']] as [$u, $i, $t, $s]): ?>
       <a href="<?= $u ?>" class="rarl-panel p-5 hover:border-rarl-red/40"><i class="fa-solid <?= $i ?> text-rarl-red text-xl"></i><p class="font-semibold text-gray-900 dark:text-white mt-3"><?= $t ?></p><p class="text-sm text-gray-500"><?= $s ?></p></a>
       <?php endforeach; ?>
     </div>

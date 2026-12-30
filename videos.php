@@ -16,19 +16,19 @@ $videos = videosReady() ? $pdo->query("SELECT v.*, e.title AS event_title, e.eve
 $focus = null;
 foreach ($videos as $v) if ((int)$v['id'] === (int)($_GET['v'] ?? 0)) $focus = $v;
 
-echo htmlHead($focus ? html_entity_decode($focus['title'], ENT_QUOTES) : 'Videos', false, [
+echo htmlHead($focus ? html_entity_decode($focus['title'], ENT_QUOTES) : 'Recordings', false, [
     'description' => $focus ? ($focus['description'] ? mb_strimwidth(html_entity_decode(strip_tags($focus['description']), ENT_QUOTES), 0, 200, '…') : 'Watch this recording from the Robotics & Automation Research Lab (RARL).') : 'Recordings of RARL webinars, talks and workshops on robotics, AI and automation.',
     'image' => $focus ? youtubeThumb($focus['youtube_id'], 'maxresdefault') : null,
     'type' => $focus ? 'video.other' : 'website',
 ]);
 ?>
 <?= publicNav('videos') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
-<section class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
+<section class="rarl-pagehead">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 py-7">
-    <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">Watch</p>
-    <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Videos</h1>
+    <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Recordings</h1>
     <p class="text-sm text-gray-500 mt-1 max-w-2xl">Recordings of RARL webinars, talks and workshops.</p>
+    <nav class="rarl-tabs mt-7" aria-label="Resources"><a href="resources.php">Overview</a><a href="resources.php?view=talks">Talks &amp; slides</a><a href="videos.php" aria-current="page">Recordings</a><a href="resources.php#topics">Topics</a></nav>
   </div>
 </section>
 <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6">

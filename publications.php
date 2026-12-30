@@ -44,11 +44,10 @@ echo htmlHead($focus ? html_entity_decode($focus['title'], ENT_QUOTES) : 'Resear
 $statusBadge = ['pending' => ['In review', 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'], 'approved' => ['Published on RARL', 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300'], 'rejected' => ['Not approved', 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300']];
 ?>
 <?= publicNav('publications') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
-<section class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
+<section class="rarl-pagehead">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">Research</p>
       <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Published with RARL</h1>
       <p class="text-sm text-gray-500 mt-1 max-w-2xl">Papers by RARL members carrying the RARL affiliation.</p>
     </div>

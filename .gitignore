@@ -11,6 +11,7 @@ uploads/cv/*
 uploads/id-cards/*
 uploads/people/*
 uploads/popups/*
+uploads/slides/
 !uploads/avatars/.gitkeep
 !uploads/certificates/.gitkeep
 !uploads/templates/.gitkeep

@@ -71,7 +71,6 @@ echo htmlHead('Chapter Portal');
 <div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
   <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
     <div class="max-w-5xl mx-auto px-6 py-7">
-      <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red"><i class="fa-solid fa-compass"></i> Chapter chair portal</p>
       <h1 class="font-heading font-bold text-2xl text-gray-900 dark:text-white"><?= ex($section['name'] ?? 'Your Chapter') ?></h1>
       <p class="text-sm text-gray-500 mt-1"><?= count($members) ?> members · <?= $pendingCount ?> pending approval</p>
     </div>

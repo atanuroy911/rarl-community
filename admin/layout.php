@@ -505,8 +505,9 @@ function adminSidebar(string $active = ''): void {
         'Publish' => [
             'community'    => ['community.php',      '<i class="fa-solid fa-bullhorn"></i>', 'Updates'],
             'events'       => ['events.php',         '<i class="fa-solid fa-calendar-days"></i>', 'Events'],
+            'talks'        => ['talks.php',          '<i class="fa-solid fa-person-chalkboard"></i>', 'Talks & slides'],
             'videos'       => ['videos.php',         '<i class="fa-brands fa-youtube"></i>', 'Videos'],
-            'resources'    => ['resources.php',      '<i class="fa-solid fa-graduation-cap"></i>', 'Learning'],
+            'resources'    => ['resources.php',      '<i class="fa-solid fa-book-open"></i>', 'Resources'],
             'people'       => ['people.php',         '<i class="fa-solid fa-people-group"></i>', 'Leadership'],
         ],
         'Certificates & cards' => [

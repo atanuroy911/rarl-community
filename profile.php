@@ -158,7 +158,6 @@ echo htmlHead('My Profile');
     <div class="max-w-3xl mx-auto px-6 py-6 flex items-center gap-4">
       <?= memberAvatarHtml($m['avatar_path'], (string)$displayName, 'w-14 h-14 text-xl') ?>
       <div class="flex-1 min-w-0">
-        <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">Profile &amp; settings</p>
         <h1 class="font-heading font-bold text-2xl text-gray-900 dark:text-white truncate"><?= ex($displayName) ?></h1>
       </div>
       <a href="membership.php" class="hidden sm:inline-flex px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-rarl-red hover:text-rarl-red"><i class="fa-solid fa-id-card mr-1.5"></i> My membership</a>

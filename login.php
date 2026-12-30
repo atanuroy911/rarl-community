@@ -68,48 +68,9 @@ $tones = ['blue' => 'bg-blue-50 border-blue-200 text-blue-900 dark:bg-blue-900/2
 ?>
 <?= publicNav() ?>
 
-<div class="relative min-h-[calc(100dvh-64px)] grid lg:grid-cols-[1.05fr_1fr] bg-[#0b0d12] lg:bg-white lg:dark:bg-gray-950 overflow-hidden">
-  <!-- Brand canvas -->
-  <section class="login-canvas relative text-white px-6 sm:px-10 lg:px-14 pt-10 pb-28 lg:py-14 flex flex-col justify-between overflow-hidden" aria-label="About RARL membership">
-    <div class="login-aurora" aria-hidden="true"></div>
-    <div class="login-grid" aria-hidden="true"></div>
-
-    <div class="relative flex items-center gap-3">
-      <img src="assets/icons/icon-192.png" alt="" class="w-10 h-10 rounded-xl"/>
-      <span class="font-heading font-bold leading-tight notranslate" translate="no">RARL<span class="block text-xs font-medium text-white/60">Robotics &amp; Automation Research Lab</span></span>
-    </div>
-
-    <div class="relative mt-10 lg:mt-0 max-w-xl">
-      <p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-white/70"><span class="w-1.5 h-1.5 rounded-full bg-[#ff6b66]"></span> Member portal</p>
-      <h2 class="font-heading font-black text-[2.1rem] sm:text-5xl leading-[1.05] tracking-tight mt-3">Your research community, <span class="bg-gradient-to-r from-[#ff8a80] to-[#ff3d33] bg-clip-text text-transparent">in one place.</span></h2>
-      <p class="text-white/70 text-base sm:text-lg mt-4 max-w-md">Announcements, events, learning and your verified membership, all from RARL.</p>
-
-      <!-- Floating membership card -->
-      <div class="login-card hidden sm:block mt-10 w-[340px] max-w-full aspect-[86/54] rounded-2xl p-5 text-white relative overflow-hidden">
-        <div class="absolute inset-0 bg-gradient-to-br from-[#CC0703] via-[#8f0502] to-[#2a0100]"></div>
-        <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-white/10"></div>
-        <div class="absolute right-6 bottom-16 w-24 h-24 rounded-full bg-white/5"></div>
-        <div class="relative h-full flex flex-col justify-between">
-          <div class="flex items-center justify-between"><span class="font-heading font-black tracking-wide notranslate" translate="no">RARL</span><i class="fa-solid fa-wifi rotate-90 text-white/70"></i></div>
-          <div>
-            <div class="w-9 h-7 rounded-md bg-gradient-to-br from-amber-200 to-amber-500 mb-3 opacity-90"></div>
-            <p class="text-[11px] uppercase tracking-[.2em] text-white/60">Member</p>
-            <p class="font-semibold text-lg leading-tight">Verified researcher</p>
-            <p class="font-mono text-xs text-white/70 mt-0.5">#RARL-0000 · QR-verified</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <dl class="relative grid grid-cols-3 gap-4 max-w-lg mt-10">
-      <div><dt class="text-xs text-white/55">Members</dt><dd class="font-heading font-black text-2xl sm:text-3xl"><?= $stats['members'] ? number_format($stats['members']) : '—' ?></dd></div>
-      <div><dt class="text-xs text-white/55">Countries</dt><dd class="font-heading font-black text-2xl sm:text-3xl"><?= $countriesShown ?: '—' ?></dd></div>
-      <div class="min-w-0"><dt class="text-xs text-white/55">Next event</dt><dd class="text-sm font-semibold leading-snug mt-1 line-clamp-2"><?= $stats['next'] ? date('d M', strtotime($stats['next']['event_date'])) . ' · ' . ex($stats['next']['title']) : 'Coming soon' ?></dd></div>
-    </dl>
-  </section>
-
+<div class="min-h-[calc(100dvh-64px)] flex justify-center">
   <!-- Form -->
-  <section class="relative -mt-16 lg:mt-0 bg-white dark:bg-gray-950 rounded-t-[2rem] lg:rounded-none flex items-start lg:items-center justify-center px-5 sm:px-8 pt-8 pb-12 lg:py-14">
+  <section class="w-full max-w-md px-5 pt-14 md:pt-20 pb-16">
     <div class="w-full max-w-[400px]">
       <h1 class="font-heading font-black text-3xl tracking-tight text-gray-900 dark:text-white">Welcome back</h1>
       <p class="text-gray-500 mt-1 mb-7">Sign in to your RARL membership.</p>
@@ -165,18 +126,8 @@ $tones = ['blue' => 'bg-blue-50 border-blue-200 text-blue-900 dark:bg-blue-900/2
 </div>
 
 <style>
-  .login-canvas { background:#0b0d12; }
-  .login-aurora { position:absolute; inset:-30%; background:
-      radial-gradient(40% 35% at 20% 25%, rgba(204,7,3,.55), transparent 70%),
-      radial-gradient(35% 30% at 80% 70%, rgba(255,90,60,.35), transparent 70%),
-      radial-gradient(30% 30% at 60% 15%, rgba(120,20,180,.28), transparent 70%);
-    filter: blur(20px); animation: loginAurora 22s ease-in-out infinite alternate; }
-  .login-grid { position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px); background-size:44px 44px; mask-image:radial-gradient(ellipse at 40% 40%, #000 30%, transparent 75%); -webkit-mask-image:radial-gradient(ellipse at 40% 40%, #000 30%, transparent 75%); }
-  @keyframes loginAurora { 0% { transform:translate3d(0,0,0) rotate(0deg); } 100% { transform:translate3d(4%,-3%,0) rotate(8deg); } }
-  .login-card { box-shadow:0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.2); transform:perspective(900px) rotateY(-12deg) rotateX(6deg); animation: loginFloat 7s ease-in-out infinite; }
-  @keyframes loginFloat { 0%,100% { transform:perspective(900px) rotateY(-12deg) rotateX(6deg) translateY(0); } 50% { transform:perspective(900px) rotateY(-9deg) rotateX(4deg) translateY(-8px); } }
   .login-input { width:100%; height:3rem; padding-right:1rem; border-radius:.9rem; border:1px solid #c4c4ca; background:#fff; font-size:16px; color:#111827; transition:border-color .15s, box-shadow .15s; }
-  .dark .login-input { background:#0f172a; border-color:#374151; color:#f3f4f6; }
+  .dark .login-input { background:#211f1d; border-color:#544f48; color:#f3f4f6; }
   .login-input:focus { outline:none; border-color:#CC0703; box-shadow:0 0 0 4px rgba(204,7,3,.14); }
   .login-input[aria-invalid=true] { border-color:#dc2626; }
   @media (prefers-reduced-motion: reduce) { .login-aurora, .login-card { animation:none; } }

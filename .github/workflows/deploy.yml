@@ -88,6 +88,7 @@ jobs:
             -x "uploads/cv/*" "uploads/cv/**" \
             -x "uploads/id-cards/*" "uploads/id-cards/**" \
             -x "uploads/people/*" "uploads/people/**" \
+            -x "uploads/slides/*" "uploads/slides/**" \
             -x ".env" ".env.sample" ".env.production"
           cp deploy-extract.php /tmp/deploy-stage/deploy-extract.php
 

@@ -21,6 +21,13 @@ pipeline, first-run database setup, and admin security.
 3. Log into `/admin/` — if the database is empty, you'll land on a first-run setup screen
    that creates all tables and seeds defaults with one click.
 
+## Talks & slides (view-only)
+
+Admin → Talks & slides turns PDFs into page pictures in the browser and uploads only
+those. Pages are kept in `uploads/slides/` (closed to the web) and served by `slide.php`
+against signed, expiring links. `talk.php?s=…` is the public page; `embed.php?s=…` is the
+same viewer for an iframe on rarl-lab.com. Details in `libs/SlideDecks.php`.
+
 ## Deployment
 
 Every push to `main` deploys automatically to cPanel via GitHub Actions

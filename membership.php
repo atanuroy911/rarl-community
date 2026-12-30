@@ -72,12 +72,11 @@ if (standingEnabled() && in_array($m['status'], ['active', 'inactive'], true)) {
 echo htmlHead('My Membership');
 ?>
 <?= publicNav('membership') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
   <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 flex items-center gap-3 sm:gap-4">
       <?= memberAvatarHtml($m['avatar_path'], (string)$displayName, 'w-14 h-14 sm:w-16 sm:h-16 text-2xl') ?>
       <div class="flex-1 min-w-0">
-        <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">My membership</p>
         <h1 class="font-heading font-bold text-xl sm:text-2xl text-gray-900 dark:text-white leading-tight line-clamp-2"><?= $h($displayName) ?></h1>
         <div class="flex flex-wrap items-center gap-2 mt-1 text-sm">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold <?= $statusChip[1] ?>"><i class="fa-solid <?= $statusChip[2] ?>"></i> <?= $statusChip[0] ?></span>

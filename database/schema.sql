@@ -452,6 +452,32 @@ CREATE TABLE IF NOT EXISTS `settings` (
   PRIMARY KEY (`key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `talks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `slug` varchar(120) NOT NULL COMMENT 'talk.php?s=slug, never changes once shared',
+  `title` varchar(300) NOT NULL,
+  `speaker_name` varchar(255) DEFAULT NULL,
+  `speaker_affiliation` varchar(255) DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `kind` enum('slides','document') NOT NULL DEFAULT 'slides',
+  `event_id` int(11) DEFAULT NULL,
+  `category_id` int(11) DEFAULT NULL,
+  `storage_key` char(32) NOT NULL COMMENT 'folder in uploads/slides holding the page pictures',
+  `page_count` int(11) NOT NULL DEFAULT 0,
+  `page_width` int(11) NOT NULL DEFAULT 1600,
+  `page_height` int(11) NOT NULL DEFAULT 900,
+  `watermark` tinyint(1) NOT NULL DEFAULT 1,
+  `access_level` enum('public','member') NOT NULL DEFAULT 'public',
+  `is_published` tinyint(1) NOT NULL DEFAULT 1,
+  `views` int(11) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `slug` (`slug`),
+  KEY `idx_live` (`is_published`,`created_at`),
+  KEY `idx_event` (`event_id`),
+  KEY `idx_category` (`category_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `videos` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `youtube_id` varchar(20) NOT NULL,

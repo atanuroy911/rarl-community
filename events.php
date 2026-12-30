@@ -306,6 +306,7 @@ $typesPresent = array_values(array_unique(array_column($events, 'type')));
 $coverUrl = fn($e) => empty($e['cover_image']) ? null : (str_starts_with((string)$e['cover_image'], 'http') ? $e['cover_image'] : UPLOADS_URL . '/events/' . $e['cover_image']);
 
 // Recordings linked to these events (Admin → Videos).
+$eventTalks = talksReady() ? array_flip($pdo->query('SELECT DISTINCT event_id FROM talks WHERE is_published = 1 AND event_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)) : [];
 $eventVideos = [];
 if ($modalEvents && videosReady()) {
     $ids = implode(',', array_map('intval', array_column($modalEvents, 'id')));
@@ -324,10 +325,9 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
 ]);
 ?>
 <?= publicNav('events') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
-<section class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
+<section class="rarl-pagehead">
   <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-7">
-    <p class="text-xs font-semibold uppercase tracking-wider text-rarl-red">RARL events</p>
     <h1 class="font-heading font-bold text-2xl md:text-3xl text-gray-900 dark:text-white">Events &amp; Webinars</h1>
     <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">Workshops, webinars, hackathons and conferences run by RARL. Tap an event for details; your certificate arrives after you attend.</p>
     <nav class="flex gap-6 mt-5 text-sm font-semibold" aria-label="Event lists">
@@ -366,7 +366,7 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
       $cover = $coverUrl($e); $icon = $typeIcons[$e['type']] ?? 'fa-calendar-days'; ?>
     <button type="button" data-modal="event-<?= $id ?>" data-type="<?= ex($e['type']) ?>" aria-haspopup="dialog"
       class="group text-start rarl-panel overflow-hidden flex flex-col hover:shadow-xl hover:-translate-y-0.5 focus-visible:-translate-y-0.5 transition">
-      <span class="relative block aspect-[16/9] w-full overflow-hidden bg-gradient-to-br from-rarl-red/[.07] to-rarl-red/[.18] dark:from-rarl-red/10 dark:to-rarl-red/25">
+      <span class="relative block aspect-[16/9] w-full overflow-hidden bg-gray-100 dark:bg-gray-800">
         <?php if ($cover): ?><img src="<?= ex($cover) ?>" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"/>
         <?php else: ?><i class="fa-solid <?= $icon ?> absolute inset-0 m-auto w-fit h-fit text-5xl text-rarl-red/60"></i><?php endif; ?>
         <?php if ($e['event_date']): ?>
@@ -450,7 +450,7 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
 <dialog class="rarl-modal" id="event-<?= $id ?>" aria-labelledby="event-<?= $id ?>-title">
   <div class="rarl-modal-panel" style="--modal-w:42rem">
     <button type="button" class="rarl-modal-close" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
-    <div class="relative aspect-[21/9] bg-gradient-to-br from-rarl-red/[.08] to-rarl-red/[.22] dark:from-rarl-red/15 dark:to-rarl-red/30 sm:rounded-t-[1.5rem] overflow-hidden">
+    <div class="relative aspect-[21/9] bg-gray-100 dark:bg-gray-800 sm:rounded-t-[1.5rem] overflow-hidden">
       <?php if ($cover): ?><img src="<?= ex($cover) ?>" alt="" class="absolute inset-0 w-full h-full object-cover"/>
       <?php else: ?><i class="fa-solid <?= $icon ?> absolute inset-0 m-auto w-fit h-fit text-6xl text-rarl-red/50"></i><?php endif; ?>
     </div>
@@ -488,10 +488,11 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
 
       <div class="ev-actions sticky bottom-0 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 mt-6 px-5 sm:px-7 py-4 bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2">
         <?php if ($isPastEv): ?>
+          <?php if (isset($eventTalks[$id])): ?><a href="resources.php?view=talks&amp;event=<?= $id ?>" class="ev-btn"><i class="fa-solid fa-person-chalkboard"></i> See the slides</a><?php endif; ?>
           <?php if (!empty($eventVideos[$id]) && ($eventVideos[$id]['access_level'] === 'public' || $isActiveMember)): ?><a href="videos.php?v=<?= (int)$eventVideos[$id]['id'] ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-play"></i> Watch recording</a>
           <?php elseif ($e['recording_url'] && $isActiveMember): ?><a href="<?= ex($e['recording_url']) ?>" target="_blank" rel="noopener" class="ev-btn ev-btn-primary"><i class="fa-solid fa-play"></i> Watch recording</a>
           <?php elseif ($e['recording_url']): ?><a href="<?= $isMember ? 'membership.php' : 'register.php' ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-lock"></i> <?= $isMember ? 'Recording for active members' : 'Join free to watch' ?></a>
-          <?php else: ?><span class="text-sm text-gray-500">This event has finished<?= $e['recording_url'] ? '' : ' — no recording' ?>.</span><?php endif; ?>
+          <?php elseif (!isset($eventTalks[$id])): ?><span class="text-sm text-gray-500">This event has finished<?= $e['recording_url'] ? '' : ' — no recording' ?>.</span><?php endif; ?>
         <?php elseif ($locked && !$isMember): ?><a href="register.php" class="ev-btn ev-btn-primary"><i class="fa-solid fa-lock"></i> Join free to register</a><a href="login.php?next=<?= rawurlencode($linkRel) ?>" class="ev-btn">Sign in</a>
         <?php elseif (!$isActiveMember && isset($guestRegs[$id])): $gr = $guestRegs[$id]; ?>
           <a href="<?= ex(guestManageUrl($gr, false)) ?>" class="ev-btn ev-btn-primary"><i class="fa-solid fa-ticket"></i> <?= $e['online_url'] ? 'My registration' : 'My check-in pass' ?></a>

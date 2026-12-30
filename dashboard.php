@@ -69,13 +69,13 @@ $h = fn($v) => ex($v);
 echo htmlHead('Home');
 ?>
 <?= publicNav('dashboard') ?>
-<div class="bg-[#f4f2ee] dark:bg-gray-950 min-h-screen">
+<div class="bg-gray-50 dark:bg-gray-950 min-h-screen">
 <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 md:grid-cols-[225px_minmax(0,1fr)] lg:grid-cols-[225px_minmax(0,1fr)_300px] gap-6 items-start">
 
   <!-- ── Left: identity ───────────────────────────────── -->
   <aside class="order-2 md:order-none space-y-4 min-w-0 md:sticky md:top-[88px]">
     <section class="rarl-panel overflow-hidden">
-      <div class="h-16 bg-rarl-navy relative"><div class="absolute inset-0 opacity-50 bg-[radial-gradient(circle_at_85%_0%,#CC0703,transparent_60%)]"></div></div>
+      <div class="h-16 bg-gray-100 dark:bg-gray-800"></div>
       <div class="relative px-4 pb-4 -mt-9 text-center">
         <a href="profile.php#photo" class="inline-block rounded-full ring-4 ring-white dark:ring-gray-900" title="Change photo"><?= memberAvatarHtml($m['avatar_path'], (string)$displayName, 'w-[72px] h-[72px] text-2xl') ?></a>
         <h1 class="mt-2 font-heading font-bold text-gray-900 dark:text-white leading-tight"><a href="profile.php" class="hover:underline"><?= $h($displayName) ?></a></h1>
@@ -157,7 +157,7 @@ echo htmlHead('Home');
       <p class="text-sm text-gray-500"><?= $greeting ?>, <span class="font-semibold text-gray-900 dark:text-white"><?= $h($firstName) ?></span></p>
       <h2 id="feed-title" class="font-heading font-bold text-xl text-gray-900 dark:text-white mt-0.5">What's new from RARL</h2>
       <div class="flex gap-2 mt-3 overflow-x-auto -mx-1 px-1 pb-1" role="tablist" aria-label="Filter updates">
-        <?php foreach (['' => 'All', 'announcement' => 'Announcements', 'event' => 'Events', 'resource' => 'Learning', 'video' => 'Videos', 'publication' => 'Research', 'post' => 'Team updates', 'newsletter' => 'Newsletters'] as $k => $label):
+        <?php foreach (['' => 'All', 'announcement' => 'Announcements', 'event' => 'Events', 'resource' => 'Resources', 'talk' => 'Slides', 'video' => 'Videos', 'publication' => 'Research', 'post' => 'Team updates', 'newsletter' => 'Newsletters'] as $k => $label):
           if ($k !== '' && empty($kinds[$k])) continue; ?>
         <button type="button" role="tab" data-filter="<?= $k ?>" aria-selected="<?= $k === '' ? 'true' : 'false' ?>" class="feed-chip flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors"><?= $label ?><?php if ($k !== ''): ?> <span class="opacity-60"><?= $kinds[$k] ?></span><?php endif; ?></button>
         <?php endforeach; ?>
@@ -235,7 +235,7 @@ echo htmlHead('Home');
       <h2 class="text-sm font-bold text-gray-900 dark:text-white mb-3">Explore RARL</h2>
       <ul class="space-y-1 text-sm">
         <?php foreach ([
-          ['resources.php', 'fa-graduation-cap', 'Learning hub', 'Courses, talks and reading lists', false],
+          ['resources.php', 'fa-book-open', 'Resources', 'Slides, recordings and reading lists', false],
           ['people.php', 'fa-people-group', 'Leadership & chapters', 'Who runs RARL around the world', false],
           ['assets/JOINRARL.pdf', 'fa-envelope-open-text', 'Welcome letter', 'Your membership, explained', true],
           ['partners.php', 'fa-handshake', 'Partner with RARL', 'Labs, industry and sponsors', false],
@@ -253,9 +253,10 @@ echo htmlHead('Home');
 </main>
 </div>
 <style>
-  .feed-chip{border-color:#d1d5db;color:#374151;background:#fff}
-  .dark .feed-chip{border-color:#374151;color:#d1d5db;background:transparent}
-  .feed-chip[aria-selected=true]{background:#CC0703;border-color:#CC0703;color:#fff}
+  .feed-chip{border-color:#d4d0c8;color:#3e3a35;background:transparent}
+  .dark .feed-chip{border-color:#544f48;color:#d4d0c8;background:transparent}
+  .feed-chip[aria-selected=true]{background:#211f1d;border-color:#211f1d;color:#fff}
+  .dark .feed-chip[aria-selected=true]{background:#f3f1ed;border-color:#f3f1ed;color:#211f1d}
 </style>
 <script>
   document.querySelectorAll('[data-filter]').forEach(function (chip) {

@@ -28,7 +28,7 @@
     <p><strong>What's next?</strong></p>
     <ol>
       <li><strong>Stay up to date:</strong> Your member Home shows every RARL announcement, opportunity, event and new learning resource in one feed.</li>
-      <li><strong>Access Resources:</strong> Log in to the platform to explore our curated learning hub.</li>
+      <li><strong>Access Resources:</strong> Log in to the platform to explore slides, recordings and courses.</li>
       <li><strong>Earn Certificates:</strong> Attend our upcoming workshops and webinars to automatically receive verifiable PDF certificates.</li>
     </ol>
     <?php endif; ?>

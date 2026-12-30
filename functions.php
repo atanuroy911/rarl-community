@@ -285,7 +285,7 @@ function certEmailCopy(?string $type): array {
             'Keep an eye on the RARL portal for upcoming talks.'],
         'workshop'    => ['Workshop certificate', 'Well done on completing the workshop!',
             "Thank you for taking part in {event} on {date}. Hands-on learning takes real effort, and we're glad you put it in. Your certificate is ready.",
-            'Workshop materials and related resources are available in the RARL Learning Hub.'],
+            'Workshop materials and related resources are available in the RARL Resources.'],
         'conference'  => ['Conference certificate', 'Thank you for joining the conference',
             'Thank you for participating in {event} on {date}. It was great to have you with the RARL community. Your Certificate of Participation is ready.',
             'Published papers and session recordings will be shared on the RARL portal.'],
@@ -841,7 +841,7 @@ function seoHeadHtml(string $title, array $meta): string {
     $page = basename(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH)) ?: 'index.php';
     // Canonical: the page plus only the query keys that change its content.
     // 'k' is the key of a link-only event: without it the link (and its social preview) wouldn't open.
-    $keep = array_intersect_key($_GET, array_flip(['v', 'id', 'tab', 'event', 'k', 'cat']));
+    $keep = array_intersect_key($_GET, array_flip(['v', 'id', 'tab', 'event', 'k', 'cat', 'view', 's']));
     $canonical = $base . '/' . $page . ($keep ? '?' . http_build_query($keep) : '');
     $desc = trim($meta['description'] ?? '') ?: 'The Robotics & Automation Research Lab (RARL), UK: a free international membership for robotics and AI researchers, with webinars, learning resources, verified certificates and member ID cards.';
     $desc = mb_strimwidth(preg_replace('/\s+/', ' ', $desc), 0, 300, '…');
@@ -890,8 +890,8 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>{$fullTitle}</title>
   {$seo}
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/>
-  <meta name="theme-color" content="#030712" media="(prefers-color-scheme: dark)"/>
+  <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)"/>
+  <meta name="theme-color" content="#191716" media="(prefers-color-scheme: dark)"/>
   <link rel="icon" href="favicon.ico?v=2" sizes="48x48"/>
   <link rel="icon" href="assets/rarl-mark.svg?v=2" type="image/svg+xml"/>
   <link rel="manifest" href="manifest.webmanifest"/>
@@ -942,14 +942,19 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     tailwind.config = {
       darkMode: 'class',
       theme: { extend: {
-        colors: {$colorsJson},
+        colors: Object.assign({
+          // Warm neutrals: softer than blue-grey on white, and one family for the whole site.
+          gray: {50:'#faf9f7',100:'#f3f1ed',200:'#e8e5df',300:'#d4d0c8',400:'#a19c93',500:'#6b665e',600:'#544f48',700:'#3e3a35',800:'#2e2b28',900:'#211f1d',950:'#191716'}
+        }, {$colorsJson}),
+        fontWeight: {bold:'600', extrabold:'600', black:'600'},
         fontFamily: {
           sans:    ['Inter','system-ui','sans-serif'],
           heading: ['Sora','Inter','system-ui','sans-serif'],
         },
         boxShadow: {
-          card:    '0 1px 2px rgba(16,16,16,.04), 0 1px 12px rgba(16,16,16,.05)',
-          'card-hover': '0 8px 24px rgba(16,16,16,.10)',
+          card:    'none',
+          'card-hover': '0 6px 20px -8px rgba(40,30,20,.14)',
+          sm: 'none', md: '0 4px 16px -8px rgba(40,30,20,.14)', lg: '0 8px 24px -12px rgba(40,30,20,.16)', xl: '0 12px 32px -14px rgba(40,30,20,.2)',
         }
       }}
     }
@@ -960,7 +965,7 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
   {$formJs}
   <style>
     body { font-family:'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
-    h1,h2,h3,h4 { font-family:'Sora','Inter',system-ui,sans-serif; letter-spacing:-0.01em; }
+    h1,h2,h3,h4 { font-family:'Sora','Inter',system-ui,sans-serif; letter-spacing:-0.02em; font-weight:600; text-wrap:balance; }
     {$sizeCss}
     a, button, [role="button"] { transition:color .15s ease, background-color .15s ease, border-color .15s ease, opacity .15s ease, transform .15s ease, box-shadow .15s ease; }
     a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
@@ -985,11 +990,9 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     .md-content strong { font-weight: 700; }
     .md-content blockquote { border-left: 3px solid #CC0703; padding-left: 0.75em; color: inherit; opacity: .8; margin: 0.5em 0; }
     html.dark { color-scheme: dark; }
-    /* WCAG AA contrast on every surface the portal uses (incl. the warm #f4f2ee page) */
-    html:not(.dark) .text-gray-500 { color:#565d6b; }                 /* 4.3:1 → 5.6:1 on #f4f2ee */
-    html:not(.dark) .text-gray-400 { color:#5f6672; }
-    .dark .text-gray-500 { color:#9ca3af; }                             /* 3.9:1 → 7.0:1 on gray-900 */
-    .dark .text-gray-400 { color:#a8afba; }
+    /* WCAG AA contrast on every surface the portal uses  */
+    html:not(.dark) .text-gray-500, html:not(.dark) .text-gray-400 { color:#6b665e; }   /* 5.4:1 on the page colour */
+    .dark .text-gray-500, .dark .text-gray-400 { color:#aba59c; }       /* 6.7:1 on gray-900 */
     .dark .text-rarl-red, .dark .hover\:text-rarl-red:hover { color:#ff6b66; }   /* brand red 3.2:1 → 6.1:1 */
     .dark .border-rarl-red { border-color:#ff6b66; }
     .dark ::selection { background:#ff6b66; color:#111; }
@@ -998,16 +1001,44 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     [dir=rtl] .fa-arrow-right, [dir=rtl] .fa-chevron-right { transform: scaleX(-1); }
     .dark .md-content a { color: #f87171; }
     /* Portal surface — shared card look for member pages */
-    .rarl-panel { background:#fff; border:1px solid #e5e7eb; border-radius:1rem; }
-    .dark .rarl-panel { background:#111827; border-color:#1f2937; }
+    .rarl-panel { background:#fff; border:1px solid #e8e5df; border-radius:1rem; }
+    .dark .rarl-panel { background:#211f1d; border-color:#2e2b28; }
+    /* ── Calm layer: quieter labels, no lifting cards, one page header ── */
+    .uppercase:is(.tracking-wider,.tracking-widest,.tracking-wide) { text-transform:none; letter-spacing:0; font-weight:500; }
+    [class*="hover:-translate-y"]:hover { transform:none !important; }
+    .rarl-pagehead > div { padding-top:2.75rem; }
+    .rarl-pagehead h1 { font-size:clamp(1.9rem, 1.4rem + 1.8vw, 2.6rem) !important; line-height:1.15 !important; }
+    .rarl-pagehead p { max-width:60ch; }
+    .rarl-pagehead h1 + p { margin-top:.6rem; }
+    .uppercase:is(.tracking-wider,.tracking-widest).text-rarl-red { color:#6b665e; } .dark .uppercase:is(.tracking-wider,.tracking-widest).text-rarl-red { color:#aba59c; }
+    .rarl-cta, .rarl-quiet { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:44px; padding:0 1.35rem; border-radius:999px; font-weight:600; font-size:.95rem; white-space:nowrap; }
+    .rarl-cta { background:{$brandRedHex}; color:#fff; } .rarl-cta:hover { background:#a80502; }
+    .rarl-quiet { border:1px solid #d4d0c8; color:#2e2b28; } .rarl-quiet:hover { border-color:#6b665e; }
+    .dark .rarl-quiet { border-color:#544f48; color:#f3f1ed; } .dark .rarl-quiet:hover { border-color:#a19c93; }
+    .rarl-tabs { display:flex; gap:1.6rem; overflow-x:auto; border-bottom:1px solid #e8e5df; scrollbar-width:none; }
+    .dark .rarl-tabs { border-color:#2e2b28; }
+    .rarl-tabs a { padding:.8rem 0; margin-bottom:-1px; border-bottom:2px solid transparent; color:#6b665e; font-weight:500; white-space:nowrap; }
+    .rarl-tabs a:hover, .rarl-tabs a[aria-current] { color:#211f1d; } .rarl-tabs a[aria-current] { border-color:{$brandRedHex}; }
+    .dark .rarl-tabs a { color:#aba59c; } .dark .rarl-tabs a:hover, .dark .rarl-tabs a[aria-current] { color:#fff; }
+    /* Talk and video covers */
+    .rarl-media { display:block; min-width:0; text-align:start; }
+    .rarl-media-cover { position:relative; display:block; aspect-ratio:16/9; border-radius:.85rem; overflow:hidden; background:#e8e5df; box-shadow:0 0 0 1px rgba(40,30,20,.08); }
+    .dark .rarl-media-cover { background:#2e2b28; box-shadow:0 0 0 1px rgba(255,255,255,.08); }
+    .rarl-media-cover img { width:100%; height:100%; transition:opacity .2s ease; }
+    .rarl-media:hover .rarl-media-cover img { opacity:.88; }
+    .rarl-media-tag { position:absolute; inset-inline-end:.5rem; bottom:.5rem; padding:.1rem .5rem; border-radius:.4rem; background:rgba(33,31,29,.82); color:#fff; font-size:12px; font-weight:500; }
+    .rarl-media-title { margin-top:.8rem; font-weight:600; line-height:1.4; color:#211f1d; }
+    .rarl-media:hover .rarl-media-title { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; }
+    .rarl-media-meta { margin-top:.2rem; font-size:.9rem; line-height:1.45; color:#6b665e; }
+    .dark .rarl-media-title { color:#f3f1ed; } .dark .rarl-media-meta { color:#aba59c; }
     .rarl-feed-card { transition: box-shadow .15s ease, border-color .15s ease; }
-    .rarl-feed-card:hover { box-shadow: 0 8px 24px -16px rgba(15,23,42,.25); }
+
     /* ── Modal (native <dialog>): centred card on desktop, bottom sheet on phones ── */
     dialog.rarl-modal { padding:0; border:0; background:transparent; max-width:none; max-height:none; width:100%; height:100%; margin:0; overflow:visible; }
     dialog.rarl-modal::backdrop { background:rgba(10,12,20,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
     dialog.rarl-modal[open] { display:flex; align-items:flex-end; justify-content:center; }
     .rarl-modal-panel { position:relative; width:100%; max-height:92dvh; overflow-y:auto; overscroll-behavior:contain; background:#fff; border-radius:1.5rem 1.5rem 0 0; box-shadow:0 -12px 48px rgba(0,0,0,.25); padding-bottom:env(safe-area-inset-bottom); }
-    .dark .rarl-modal-panel { background:#111827; }
+    .dark .rarl-modal-panel { background:#211f1d; }
     .rarl-modal-panel::before { content:""; position:sticky; top:0; display:block; width:40px; height:5px; margin:8px auto -13px; border-radius:99px; background:rgba(127,127,127,.35); z-index:2; }
     @media (min-width:640px) {
       dialog.rarl-modal[open] { align-items:center; padding:2rem; }
@@ -1204,6 +1235,7 @@ require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/extras.php';
 require_once __DIR__ . '/premade-templates.php';
 require_once __DIR__ . '/standing.php';
+require_once __DIR__ . '/libs/SlideDecks.php';
 
 function dbTablesExist(): bool {
     try {
@@ -2227,10 +2259,11 @@ function purgeDatabase(): void {
         'event_registrations', 'event_guest_registrations', 'events',
         'certificates', 'certificate_templates',
         'member_emails', 'otp_codes', 'members',
-        'newsletters', 'resources', 'resource_categories',
+        'newsletters', 'resources', 'resource_categories', 'talks',
         'announcements', 'partnership_tiers', 'membership_plans',
         'regional_sections', 'people', 'settings',
     ];
+    try { foreach ($pdo->query('SELECT storage_key FROM talks')->fetchAll(PDO::FETCH_COLUMN) as $k) talkDeleteFiles($k); } catch (Throwable $e) { /* table may not exist yet */ }
     $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
     foreach ($tables as $t) {
         try { $pdo->exec("TRUNCATE TABLE `{$t}`"); } catch (Throwable $e) { /* table may not exist on older installs */ }
@@ -2690,8 +2723,8 @@ function languageMenuHtml(): string {
     return <<<HTML
 <div class="relative notranslate" translate="no">
   <button type="button" id="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" title="Language" aria-label="Choose language"
-    class="h-10 px-2.5 flex items-center gap-1.5 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white">
-    <i class="fa-solid fa-language text-[17px]"></i><span id="lang-code" class="hidden lg:inline text-xs font-semibold uppercase">EN</span>
+    class="w-10 h-10 flex items-center justify-center rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white">
+    <i class="fa-solid fa-globe text-[16px]"></i><span id="lang-code" class="sr-only">EN</span>
   </button>
   <div id="lang-menu" role="menu" aria-label="Language" hidden class="absolute end-0 top-[calc(100%+6px)] w-60 max-h-[70vh] overflow-y-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl z-50 py-1.5">
     <p class="px-4 pt-1.5 pb-2 text-[11px] text-gray-500 leading-snug">Machine translation by Google. The English text is the official version.</p>
@@ -2730,23 +2763,21 @@ HTML;
 // The portal promotes RARL itself: tabs lead to what RARL offers, never to
 // other members.
 function memberNavItems(bool $isMember): array {
-    // 4th item: shown in the phone tab bar (max 5); the rest appear from large screens up.
+    // 4th item: shown in the phone tab bar (max 5). Everything else a member needs
+    // is in the "Me" menu, so the bar stays at five words.
     return $isMember ? [
         'dashboard'    => ['dashboard.php',    'fa-house',          'Home',       true],
         'community'    => ['community.php',    'fa-newspaper',      'Updates',    true],
         'events'       => ['events.php',       'fa-calendar-days',  'Events',     true],
-        'videos'       => ['videos.php',       'fa-circle-play',    'Videos',     false],
-        'resources'    => ['resources.php',    'fa-graduation-cap', 'Learning',   true],
+        'resources'    => ['resources.php',    'fa-book-open',      'Resources',  true],
         'publications' => ['publications.php', 'fa-file-lines',     'Research',   false],
         'membership'   => ['membership.php',   'fa-id-card',        'Membership', true],
     ] : [
-        'home'         => ['index.php',        'fa-house',          'Home',       true],
         'events'       => ['events.php',       'fa-calendar-days',  'Events',     true],
-        'videos'       => ['videos.php',       'fa-circle-play',    'Videos',     true],
-        'resources'    => ['resources.php',    'fa-graduation-cap', 'Learning',   true],
+        'resources'    => ['resources.php',    'fa-book-open',      'Resources',  true],
         'publications' => ['publications.php', 'fa-file-lines',     'Research',   true],
-        'community'    => ['community.php',    'fa-newspaper',      'Updates',    false],
-        'directory'    => ['directory.php',    'fa-earth-americas', 'Roster',     false],
+        'community'    => ['community.php',    'fa-newspaper',      'Updates',    true],
+        'people'       => ['people.php',       'fa-people-group',   'People',     true],
     ];
 }
 
@@ -2760,80 +2791,58 @@ function publicNav(string $active = ''): string {
         if (!$me) $isLoggedIn = false;
     }
     // Pages that sit under another tab light that tab up.
-    $active = ['profile' => 'membership'][$active] ?? $active;
+    $active = ['profile' => 'membership', 'videos' => 'resources', 'directory' => 'people', 'partners' => 'people'][$active] ?? $active;
     $items = memberNavItems($isLoggedIn);
-    $homeHref = $items[array_key_first($items)][0];
+    $homeHref = $isLoggedIn ? 'dashboard.php' : 'index.php';
 
     $nav = ''; $tabBar = ''; $mobileNav = '';
     foreach ($items as $key => [$href, $icon, $label, $inTabBar]) {
         $on  = $key === $active;
         $cur = $on ? ' aria-current="page"' : '';
-        $nav .= '<a href="' . $href . '"' . $cur . ' class="relative ' . ($inTabBar ? 'flex' : 'hidden lg:flex') . ' flex-col items-center justify-center gap-1 px-2.5 xl:px-4 h-16 ' . ($on ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white') . '">'
-              . '<i class="fa-solid ' . $icon . ' text-[17px] leading-none"></i><span class="text-[11px] font-medium leading-none">' . $label . '</span>'
-              . ($on ? '<span class="absolute bottom-0 inset-x-2 h-0.5 rounded-full bg-rarl-red"></span>' : '') . '</a>';
-        if ($inTabBar) $tabBar .= '<a href="' . $href . '"' . $cur . ' class="flex-1 flex flex-col items-center justify-center gap-1 py-2 ' . ($on ? 'text-rarl-red' : 'text-gray-500 dark:text-gray-400') . '"><i class="fa-solid ' . $icon . ' text-lg leading-none"></i><span class="text-[10px] font-medium leading-none">' . $label . '</span></a>';
-        $mobileNav .= '<a href="' . $href . '" class="flex items-center gap-3 px-4 py-3 text-sm border-b border-gray-100 dark:border-gray-800 ' . ($on ? 'text-rarl-red font-semibold' : 'text-gray-700 dark:text-gray-300') . '"><i class="fa-solid ' . $icon . ' w-5 text-center"></i>' . $label . '</a>';
+        // Membership is one click away in the Me menu on larger screens.
+        if ($key !== 'membership') $nav .= '<a href="' . $href . '"' . $cur . ' class="inline-flex items-center h-10 px-3 lg:px-4 rounded-full text-[15px] font-medium ' . ($on ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white') . '">' . $label . '</a>';
+        if ($inTabBar) $tabBar .= '<a href="' . $href . '"' . $cur . ' class="flex-1 flex flex-col items-center justify-center gap-1 py-2.5 ' . ($on ? 'text-gray-900 dark:text-white font-semibold' : 'text-gray-500 dark:text-gray-400') . '"><i class="fa-solid ' . $icon . ' text-lg leading-none' . ($on ? ' text-rarl-red' : '') . '"></i><span class="text-[11px] leading-none">' . $label . '</span></a>';
+        $mobileNav .= '<a href="' . $href . '"' . $cur . ' class="block px-5 py-3 text-lg ' . ($on ? 'text-rarl-red font-semibold' : 'text-gray-800 dark:text-gray-200') . '">' . $label . '</a>';
     }
 
     $mainUrl  = MAIN_SITE_URL;
     $mark     = BRAND_MARK_PATH;
-    $searchQ  = htmlspecialchars($_GET['q'] ?? '', ENT_QUOTES);
     $langMenu = languageMenuHtml();
-    $themeBtn = '<button type="button" data-theme-toggle class="hidden sm:flex w-10 h-10 items-center justify-center rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Switch light/dark theme" title="Switch light/dark theme"><i class="fa-solid fa-moon dark:hidden"></i><i class="fa-solid fa-sun hidden dark:inline"></i></button>';
-    $menuItem = 'flex items-center gap-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 [&>i]:w-4 [&>i]:text-center [&>i]:text-gray-400';
+    $menuItem = 'block px-5 py-2.5 text-[15px] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800';
 
     if ($isLoggedIn) {
         $myName   = htmlspecialchars($me['type'] === 'lab' ? (string)$me['lab_name'] : (string)$me['full_name']);
-        $avatarS  = memberAvatarHtml($me['avatar_path'], $myName ?: '?', 'w-7 h-7 text-xs', memberNeedsAttention($me));
-        $avatarL  = memberAvatarHtml($me['avatar_path'], $myName ?: '?', 'w-12 h-12 text-lg');
-        $headline = htmlspecialchars($me['type'] === 'lab' ? 'Research lab member' : ((string)$me['institution'] ?: 'RARL member'));
+        $avatarS  = memberAvatarHtml($me['avatar_path'], $myName ?: '?', 'w-8 h-8 text-xs', memberNeedsAttention($me));
         $code     = $me['member_code'] ? '<span class="font-mono">#' . htmlspecialchars($me['member_code']) . '</span> · ' : '';
-        $status   = ['active' => '<span class="text-green-700 dark:text-green-400">Active</span>', 'pending' => '<span class="text-amber-700 dark:text-amber-400">Pending review</span>', 'inactive' => '<span class="text-gray-500">Inactive</span>'][$me['status']] ?? '';
-        $chair    = !empty($me['is_chair']) ? '<a href="chapter.php" role="menuitem" class="' . $menuItem . '"><i class="fa-solid fa-compass"></i> Chapter portal</a>' : '';
+        $status   = ['active' => 'Active', 'pending' => 'Pending review', 'inactive' => 'Inactive'][$me['status']] ?? '';
+        $chair    = !empty($me['is_chair']) ? '<a href="chapter.php" role="menuitem" class="' . $menuItem . '">Chapter portal</a>' : '';
         $right = <<<HTML
-<div class="relative">
-  <button type="button" id="me-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="me-menu" class="flex flex-col items-center justify-center gap-1 px-2 lg:px-3 h-16 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
-    {$avatarS}<span class="hidden md:flex text-[11px] font-medium leading-none items-center gap-1">Me <i class="fa-solid fa-caret-down text-[10px]"></i></span>
-  </button>
-  <div id="me-menu" role="menu" hidden class="absolute right-0 top-[calc(100%-4px)] w-72 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl overflow-hidden z-50">
-    <div class="p-4 flex items-center gap-3">{$avatarL}<div class="min-w-0"><p class="font-semibold text-gray-900 dark:text-white truncate">{$myName}</p><p class="text-xs text-gray-500 truncate">{$headline}</p><p class="text-xs text-gray-500 mt-0.5">{$code}{$status}</p></div></div>
-    <div class="px-4 pb-3"><a href="profile.php" class="block text-center text-sm font-semibold text-rarl-red border border-rarl-red/60 rounded-full py-1.5 hover:bg-rarl-red/5">View &amp; edit profile</a></div>
-    <div class="border-t border-gray-100 dark:border-gray-800 py-1.5">
-      <p class="px-4 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Membership</p>
-      <a href="membership.php" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-id-card"></i> Membership &amp; ID card</a>
-      <a href="membership.php#certificates" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-award"></i> Certificates</a>
+<div class="relative ms-1">
+  <button type="button" id="me-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="me-menu" aria-label="Your account" class="flex items-center justify-center w-11 h-11 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800">{$avatarS}</button>
+  <div id="me-menu" role="menu" hidden class="absolute end-0 top-[calc(100%+6px)] w-72 max-h-[80vh] overflow-y-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl z-50 py-2">
+    <a href="profile.php" role="menuitem" class="block px-5 pt-2 pb-3 hover:bg-gray-50 dark:hover:bg-gray-800"><span class="block font-semibold text-gray-900 dark:text-white truncate">{$myName}</span><span class="block text-sm text-gray-500">{$code}{$status}</span></a>
+    <div class="border-t border-gray-100 dark:border-gray-800 py-2">
+      <a href="membership.php" role="menuitem" class="{$menuItem}">Membership &amp; ID card</a>
+      <a href="membership.php#certificates" role="menuitem" class="{$menuItem}">Certificates</a>
+      <a href="publications.php" role="menuitem" class="{$menuItem} md:hidden">Research</a>
       {$chair}
+      <a href="profile.php" role="menuitem" class="{$menuItem}">Profile &amp; settings</a>
     </div>
-    <div class="border-t border-gray-100 dark:border-gray-800 py-1.5">
-      <p class="px-4 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">About RARL</p>
-      <a href="videos.php" role="menuitem" class="{$menuItem} lg:hidden"><i class="fa-solid fa-circle-play"></i> Videos</a>
-      <a href="publications.php" role="menuitem" class="{$menuItem} lg:hidden"><i class="fa-solid fa-file-lines"></i> Research &amp; your papers</a>
-      <a href="people.php" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-people-group"></i> Leadership &amp; chapters</a>
-      <a href="partners.php" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-handshake"></i> Partner with us</a>
-      <a href="{$mainUrl}" target="_blank" rel="noopener" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-arrow-up-right-from-square"></i> rarl-lab.com</a>
-    </div>
-    <div class="border-t border-gray-100 dark:border-gray-800 py-1.5">
-      <a href="profile.php#account" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-gear"></i> Settings &amp; privacy</a>
-      <button type="button" role="menuitem" data-install data-install-go hidden class="{$menuItem} w-full text-start"><i class="fa-solid fa-mobile-screen-button"></i> Install the RARL app</button>
-      <button type="button" role="menuitem" data-theme-toggle class="{$menuItem} w-full text-start"><i class="fa-solid fa-circle-half-stroke"></i> <span class="dark:hidden">Dark mode</span><span class="hidden dark:inline">Light mode</span></button>
-      <a href="logout.php" role="menuitem" class="{$menuItem}"><i class="fa-solid fa-right-from-bracket"></i> Sign out</a>
+    <div class="border-t border-gray-100 dark:border-gray-800 pt-2">
+      <button type="button" role="menuitem" data-install data-install-go hidden class="{$menuItem} w-full text-start">Install the RARL app</button>
+      <button type="button" role="menuitem" data-theme-toggle class="{$menuItem} w-full text-start"><span class="dark:hidden">Dark mode</span><span class="hidden dark:inline">Light mode</span></button>
+      <a href="logout.php" role="menuitem" class="{$menuItem}">Sign out</a>
     </div>
   </div>
 </div>
 HTML;
-        $mobileExtra = '<a href="profile.php" class="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800"><i class="fa-solid fa-user w-5 text-center"></i>Profile &amp; settings</a>'
-                     . '<button type="button" data-install data-install-go hidden class="w-full flex items-center gap-3 px-4 py-3 text-sm text-start text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800"><i class="fa-solid fa-mobile-screen-button w-5 text-center"></i>Install the RARL app</button>'
-                     . '<a href="people.php" class="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800"><i class="fa-solid fa-people-group w-5 text-center"></i>Leadership</a>'
-                     . '<a href="logout.php" class="flex items-center gap-3 px-4 py-3 text-sm text-rarl-red"><i class="fa-solid fa-right-from-bracket w-5 text-center"></i>Sign out</a>';
+        $mobileExtra = '';
     } else {
-        $right = '<div class="flex items-center gap-2 pl-1">
-            <a href="login.php" class="hidden sm:inline-flex px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full">Sign in</a>
-            <a href="register.php" class="inline-flex whitespace-nowrap px-4 py-2 text-sm font-semibold text-white bg-rarl-red hover:bg-rarl-dark rounded-full"><span class="sm:hidden">Join</span><span class="hidden sm:inline">Join RARL</span></a>
+        $right = '<div class="flex items-center gap-1 ps-1">
+            <a href="login.php" class="hidden sm:inline-flex items-center h-10 px-4 text-[15px] font-medium text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white">Sign in</a>
+            <a href="register.php" class="inline-flex items-center h-10 whitespace-nowrap px-5 text-[15px] font-semibold text-white bg-rarl-red hover:bg-rarl-dark rounded-full">Join</a>
           </div>';
-        $mobileExtra = '<a href="people.php" class="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800"><i class="fa-solid fa-people-group w-5 text-center"></i>Leadership</a>'
-                     . '<a href="partners.php" class="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800"><i class="fa-solid fa-handshake w-5 text-center"></i>Partner with us</a>'
-                     . '<button type="button" data-theme-toggle class="w-full flex items-center gap-3 px-4 py-3 text-sm text-start text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800"><i class="fa-solid fa-circle-half-stroke w-5 text-center"></i><span class="dark:hidden">Dark mode</span><span class="hidden dark:inline">Light mode</span></button>'
-                     . '<a href="login.php" class="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-rarl-red"><i class="fa-solid fa-right-to-bracket w-5 text-center"></i>Sign in</a>';
+        $mobileExtra = '<div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-800"><a href="login.php" class="block px-5 py-3 text-lg text-gray-800 dark:text-gray-200">Sign in</a></div>';
     }
 
     // The "free membership ends soon — join now" urgency banner is a sales
@@ -2843,35 +2852,27 @@ HTML;
     $burgerCls = $isLoggedIn ? 'hidden' : 'md:hidden';
     $viewAs = viewAsBannerHtml();
     $tabBarHtml = $isLoggedIn
-        ? '<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]" aria-label="Primary">' . $tabBar . '</nav>'
+        ? '<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]" aria-label="Primary">' . $tabBar . '</nav>'
           . '<style>@media(max-width:767px){body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}}</style>'
         : '';
 
     return <<<HTML
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-white focus:text-gray-900 focus:rounded-lg focus:shadow">Skip to content</a>
 {$viewAs}{$banner}
-<header class="sticky top-0 z-40 bg-white/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200/80 dark:border-gray-800">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
-    <a href="{$homeHref}" class="flex items-center gap-2.5 flex-shrink-0" aria-label="RARL home">
-      <img src="{$mark}" alt="" class="w-9 h-9 rounded-xl object-contain"/>
-      <span class="hidden xl:block font-heading font-bold text-sm text-gray-900 dark:text-white leading-tight notranslate" translate="no">RARL<span class="block text-[11px] font-medium text-gray-500">Community</span></span>
+<header class="sticky top-0 z-40 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200/70 dark:border-gray-800">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-2">
+    <a href="{$homeHref}" class="flex items-center gap-2.5 flex-shrink-0 me-auto" aria-label="RARL home">
+      <img src="{$mark}" alt="" class="w-8 h-8 rounded-lg object-contain"/>
+      <span class="font-heading font-semibold text-gray-900 dark:text-white notranslate" translate="no">RARL</span>
     </a>
-    <form action="search.php" method="GET" role="search" class="hidden sm:block flex-1 max-w-xs">
-      <label class="relative block"><span class="sr-only">Search RARL</span>
-        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-        <input type="search" name="q" value="{$searchQ}" placeholder="Search events, learning, updates…" class="w-full h-10 pl-10 pr-3 bg-gray-100 dark:bg-gray-800/80 border border-transparent focus:border-rarl-red/40 focus:bg-white dark:focus:bg-gray-900 rounded-full text-sm outline-none"/>
-      </label>
-    </form>
-    <nav class="hidden md:flex items-stretch ml-auto" aria-label="Primary">{$nav}</nav>
-    <div class="flex items-center ml-auto md:ml-2 md:pl-2 md:border-l border-gray-200 dark:border-gray-800">
-      <a href="search.php" class="sm:hidden w-10 h-10 flex items-center justify-center rounded-full text-gray-500" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></a>
+    <nav class="hidden md:flex items-center gap-0.5" aria-label="Primary">{$nav}</nav>
+    <div class="flex items-center md:ms-3">
       {$langMenu}
-      {$themeBtn}
       {$right}
-      <button type="button" id="mobile-nav-btn" aria-expanded="false" aria-controls="mobile-nav-panel" class="{$burgerCls} w-10 h-10 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+      <button type="button" id="mobile-nav-btn" aria-expanded="false" aria-controls="mobile-nav-panel" class="{$burgerCls} w-11 h-11 -me-2 flex items-center justify-center rounded-full text-gray-700 dark:text-gray-200" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
     </div>
   </div>
-  <div id="mobile-nav-panel" hidden class="md:hidden bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 shadow-lg max-h-[70vh] overflow-y-auto">
+  <div id="mobile-nav-panel" hidden class="md:hidden bg-gray-50 dark:bg-gray-950 border-t border-gray-200 dark:border-gray-800 py-3 max-h-[80vh] overflow-y-auto">
     {$mobileNav}{$mobileExtra}
   </div>
 </header>
@@ -2996,6 +2997,12 @@ function rarlFeedItems(?int $sectionId, bool $isMember, int $limit = 20, string 
         $st = $pdo->prepare($sql); $st->execute($q !== '' ? [$like, $like] : []);
         foreach ($st as $v) $items[] = ['kind' => 'video', 'at' => $v['created_at'], 'pinned' => false, 'row' => $v];
     });
+    // Talks already shown through an announcement's link are not repeated one by one.
+    if (talksReady()) $try(function () use (&$items, $isMember, $q) {
+        $shown = [];
+        foreach ($items as $it) if ($it['kind'] === 'announcement') foreach (talksFromLink($it['row']['link_url'] ?? null, 500) as $t) $shown[$t['id']] = true;
+        foreach (talksList(['q' => $q, 'public_only' => !$isMember, 'limit' => 20]) as $t) if ($q !== '' || !isset($shown[$t['id']])) $items[] = ['kind' => 'talk', 'at' => $t['created_at'], 'pinned' => false, 'row' => $t];
+    });
     if (publicationsReady()) $try(function () use ($pdo, &$items, $q, $like) {
         $sql = "SELECT p.*, m.full_name, m.lab_name, m.type AS mtype FROM publications p JOIN members m ON m.id = p.member_id WHERE p.status = 'approved'" . ($q !== '' ? ' AND (p.title LIKE ? OR p.authors LIKE ? OR p.venue LIKE ?)' : '') . ' ORDER BY p.approved_at DESC LIMIT 20';
         $st = $pdo->prepare($sql); $st->execute($q !== '' ? [$like, $like, $like] : []);
@@ -3006,33 +3013,44 @@ function rarlFeedItems(?int $sectionId, bool $isMember, int $limit = 20, string 
     return array_slice($items, 0, $limit);
 }
 
+/** The signed-in member's id when their membership is active, else 0. */
+function signedInActiveMemberId(): int {
+    $id = (int)($_SESSION['member_id'] ?? 0);
+    if (!$id) return 0;
+    $s = db()->prepare('SELECT status FROM members WHERE id = ?');
+    $s->execute([$id]);
+    return $s->fetchColumn() === 'active' ? $id : 0;
+}
+
 // One card per feed item. Posts reuse the community renderer elsewhere;
 // here every kind gets the same compact, LinkedIn-style card.
 function renderFeedItem(array $it): string {
     $r = $it['row']; $h = fn($s) => ex($s);
     $when = '<span title="' . $h(date('d M Y, g:i A', strtotime((string)$it['at']))) . '">' . timeAgo((string)$it['at']) . '</span>';
     $pin  = $it['pinned'] ? '<span class="text-amber-700 dark:text-amber-400"><i class="fa-solid fa-thumbtack"></i> Pinned</span> · ' : '';
-    $head = function (string $icon, string $tint, string $label) use ($when, $pin) {
-        return '<div class="flex items-center gap-3 mb-3"><span class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ' . $tint . '"><i class="fa-solid ' . $icon . '"></i></span>'
+    $head = function (string $icon, string $label) use ($when, $pin) {
+        return '<div class="flex items-center gap-3 mb-3"><span class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"><i class="fa-solid ' . $icon . '"></i></span>'
              . '<div class="min-w-0 leading-tight"><p class="text-sm font-semibold text-gray-900 dark:text-white">RARL · ' . $label . '</p><p class="text-xs text-gray-500">' . $pin . $when . '</p></div></div>';
     };
     $card = 'rarl-feed-card bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5';
     switch ($it['kind']) {
         case 'announcement':
-            $tone = ['event' => 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300', 'opportunity' => 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300', 'alert' => 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300'][$r['type']] ?? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
             $label = ['event' => 'Event announcement', 'opportunity' => 'Opportunity', 'alert' => 'Important notice'][$r['type']] ?? 'Announcement';
             $cta = !empty($r['link_url']) ? '<a href="' . $h($r['link_url']) . '" target="_blank" rel="noopener" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full bg-rarl-red hover:bg-rarl-dark text-white text-sm font-semibold">' . $h($r['link_label'] ?: 'Learn more') . ' <i class="fa-solid fa-arrow-right text-xs"></i></a>' : '';
+            // An update that links to slides shows their covers.
+            $talks = talksFromLink($r['link_url'] ?? null);
+            $slides = $talks ? '<div class="mt-4 grid gap-4 ' . (count($talks) > 1 ? 'grid-cols-2 sm:grid-cols-3' : '') . '">' . implode('', array_map('talkCardHtml', $talks)) . '</div>' : '';
             $exp = !empty($r['expires_at']) ? '<p class="text-xs text-gray-500 mt-3"><i class="fa-regular fa-clock"></i> Until ' . $h(date('d M Y', strtotime($r['expires_at']))) . '</p>' : '';
             $body = $h($r['content']); $long = mb_strlen((string)$r['content']) > 320;
-            return '<article class="' . $card . '">' . $head('fa-bullhorn', $tone, $label)
+            return '<article class="' . $card . '">' . $head('fa-bullhorn', $label)
                  . '<h3 class="font-heading font-bold text-lg text-gray-900 dark:text-white leading-snug">' . $h($r['title']) . '</h3>'
                  . '<div class="mt-1.5 text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line' . ($long ? ' line-clamp-5' : '') . '" data-clamp>' . $body . '</div>'
                  . ($long ? '<button type="button" class="text-sm font-semibold text-gray-500 hover:text-rarl-red mt-1" onclick="this.previousElementSibling.classList.remove(\'line-clamp-5\');this.remove()">…see more</button>' : '')
-                 . $cta . $exp . '</article>';
+                 . $slides . $cta . $exp . '</article>';
         case 'post':
             $img = !empty($r['image_path']) ? '<img src="' . UPLOADS_URL . '/community/' . $h($r['image_path']) . '" alt="" loading="lazy" class="mt-3 -mx-5 w-[calc(100%+2.5rem)] max-h-[480px] object-cover"/>' : '';
             $body = ($r['body_format'] ?? 'markdown') === 'html' ? sanitizeRichHtml((string)$r['body']) : markdownToHtml((string)$r['body']);
-            return '<article class="' . $card . '">' . $head('fa-flask', 'bg-rarl-red/10 text-rarl-red', 'Team update')
+            return '<article class="' . $card . '">' . $head('fa-flask', 'Team update')
                  . '<div class="md-content text-[15px] text-gray-800 dark:text-gray-200 leading-relaxed line-clamp-[8]">' . $body . '</div>' . $img
                  . '<div class="flex items-center gap-4 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-500"><span><i class="fa-solid fa-thumbs-up"></i> ' . (int)($r['like_count'] ?? 0) . '</span>' . (communityCommentsEnabled() ? '<span>' . (int)($r['comment_count'] ?? 0) . ' replies</span>' : '')
                  . '<a href="community.php#post-' . (int)$r['id'] . '" class="ml-auto font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red">Open in Updates →</a></div></article>';
@@ -3040,7 +3058,7 @@ function renderFeedItem(array $it): string {
             $date = html_entity_decode(eventWhenText($r), ENT_QUOTES);
             $past = eventIsPast($r);
             $cover = !empty($r['cover_image']) ? '<img src="' . $h(str_starts_with((string)$r['cover_image'], 'http') ? $r['cover_image'] : UPLOADS_URL . '/events/' . $r['cover_image']) . '" alt="" loading="lazy" class="mt-3 w-full aspect-[2/1] object-cover rounded-xl"/>' : '';
-            return '<article class="' . $card . '">' . $head('fa-calendar-days', 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300', ($past ? 'Past ' : 'New ') . ucfirst((string)$r['type']))
+            return '<article class="' . $card . '">' . $head('fa-calendar-days', ($past ? 'Past ' : 'New ') . ucfirst((string)$r['type']))
                  . '<h3 class="font-heading font-bold text-lg text-gray-900 dark:text-white leading-snug">' . $h($r['title']) . '</h3>'
                  . '<p class="text-sm text-gray-600 dark:text-gray-400 mt-1"><i class="fa-regular fa-calendar"></i> ' . $h($date) . ($r['location'] ? ' · ' . $h($r['location']) : ($r['online_url'] ? ' · Online' : '')) . '</p>'
                  . ($r['speaker_name'] ? '<p class="text-sm text-gray-600 dark:text-gray-400"><i class="fa-solid fa-microphone"></i> ' . $h($r['speaker_name']) . '</p>' : '')
@@ -3049,25 +3067,27 @@ function renderFeedItem(array $it): string {
                  . '<a href="' . $h(eventUrl($r, false)) . '" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-rarl-red hover:text-rarl-red">' . ($past && $r['recording_url'] ? 'Watch recording' : ($past ? 'View event' : 'Details &amp; RSVP')) . '</a></article>';
         case 'resource':
             $icon = ['youtube_playlist' => 'fa-brands fa-youtube', 'youtube_video' => 'fa-brands fa-youtube', 'article' => 'fa-solid fa-file-lines', 'book' => 'fa-solid fa-book', 'tool' => 'fa-solid fa-screwdriver-wrench', 'course' => 'fa-solid fa-graduation-cap'][$r['type']] ?? 'fa-solid fa-link';
-            return '<article class="' . $card . '">' . $head('fa-graduation-cap', 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-300', 'New in Learning')
+            return '<article class="' . $card . '">' . $head('fa-graduation-cap', 'New resource')
                  . '<a href="' . $h($r['url']) . '" target="_blank" rel="noopener" class="flex gap-4 p-3 -m-1 rounded-xl border border-gray-200 dark:border-gray-800 hover:border-rarl-red/40 group">'
                  . '<span class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-xl text-gray-600 dark:text-gray-300 flex-shrink-0"><i class="' . $icon . '"></i></span>'
                  . '<span class="min-w-0"><span class="block font-semibold text-gray-900 dark:text-white group-hover:text-rarl-red">' . $h($r['title']) . '</span>'
                  . '<span class="block text-xs text-gray-500 mt-0.5">' . $h($r['category_name']) . ($r['access_level'] === 'member' ? ' · <i class="fa-solid fa-lock"></i> Members' : '') . '</span>'
                  . ($r['description'] ? '<span class="block text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">' . $h($r['description']) . '</span>' : '') . '</span></a></article>';
+        case 'talk':
+            return '<article class="' . $card . '">' . $head('fa-person-chalkboard', 'New slides') . talkCardHtml($r) . '</article>';
         case 'video':
-            return '<article class="' . $card . '">' . $head('fa-circle-play', 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300', 'New video')
+            return '<article class="' . $card . '">' . $head('fa-circle-play', 'New video')
                  . '<a href="videos.php?v=' . (int)$r['id'] . '" class="group block -mx-5 -mb-5 mt-1"><span class="relative block aspect-video bg-black overflow-hidden"><img src="' . $h(youtubeThumb($r['youtube_id'])) . '" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"/>'
                  . '<span class="absolute inset-0 m-auto w-16 h-16 rounded-full bg-black/60 group-hover:bg-rarl-red text-white flex items-center justify-center text-2xl"><i class="fa-solid fa-play ps-1"></i></span></span>'
                  . '<span class="block px-5 py-4 font-heading font-bold text-gray-900 dark:text-white group-hover:text-rarl-red">' . $h($r['title']) . '</span></a></article>';
         case 'publication':
             $by = $r['mtype'] === 'lab' ? $r['lab_name'] : $r['full_name'];
-            return '<article class="' . $card . '">' . $head('fa-file-lines', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', 'New paper by a member')
+            return '<article class="' . $card . '">' . $head('fa-file-lines', 'New paper by a member')
                  . '<h3 class="font-heading font-bold text-lg text-gray-900 dark:text-white leading-snug"><a href="' . $h($r['url']) . '" target="_blank" rel="noopener" class="hover:text-rarl-red">' . $h($r['title']) . '</a></h3>'
                  . '<p class="text-sm text-gray-600 dark:text-gray-400 mt-1">' . $h($by) . ($r['venue'] ? ' · ' . $h($r['venue']) : '') . ($r['year'] ? ' · ' . (int)$r['year'] : '') . '</p>'
                  . '<a href="publications.php?id=' . (int)$r['id'] . '" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-rarl-red hover:text-rarl-red">See all member research</a></article>';
         case 'newsletter':
-            return '<article class="' . $card . '">' . $head('fa-envelope-open-text', 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', 'Newsletter')
+            return '<article class="' . $card . '">' . $head('fa-envelope-open-text', 'Newsletter')
                  . '<h3 class="font-heading font-bold text-lg text-gray-900 dark:text-white leading-snug">' . $h($r['subject']) . '</h3>'
                  . ($r['preview_text'] ? '<p class="text-[15px] text-gray-700 dark:text-gray-300 mt-1">' . $h($r['preview_text']) . '</p>' : '')
                  . '<p class="text-xs text-gray-500 mt-3"><i class="fa-solid fa-inbox"></i> Sent to your inbox</p></article>';
@@ -3167,24 +3187,38 @@ HTML;
 }
 
 function publicFooter(): string {
-    $year    = date('Y');
-    $siteName = SITE_NAME;
-    $tagline  = SITE_TAGLINE;
+    $year     = date('Y');
     $mainUrl  = MAIN_SITE_URL;
+    $mail     = MAIL_REPLY_TO;
+    $mark     = BRAND_MARK_PATH;
+    $account  = empty($_SESSION['member_id'])
+        ? ['register.php' => 'Join RARL', 'login.php' => 'Sign in']
+        : ['membership.php' => 'Membership &amp; ID card', 'profile.php' => 'Profile &amp; settings'];
+    $cols = [
+        'Explore' => ['events.php' => 'Events', 'resources.php?view=talks' => 'Talks &amp; slides', 'videos.php' => 'Recordings', 'resources.php' => 'Resources', 'publications.php' => 'Research'],
+        'RARL'    => ['community.php' => 'Updates', 'people.php' => 'Leadership &amp; chapters', 'directory.php' => 'Member roster', 'partners.php' => 'Partner with us', $mainUrl => 'Main website'],
+        'Members' => $account + ['verify.php' => 'Verify a certificate', 'mailto:' . $mail => 'Contact us'],
+    ];
+    $html = '';
+    foreach ($cols as $title => $links) {
+        $html .= '<div><h2 class="text-sm font-semibold text-gray-900 dark:text-white">' . $title . '</h2><ul class="mt-2">';
+        foreach ($links as $href => $label) $html .= '<li><a href="' . ex($href) . '" class="inline-block py-1.5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">' . $label . '</a></li>';
+        $html .= '</ul></div>';
+    }
     return <<<HTML
-<footer class="bg-rarl-navy text-white/45 py-10 mt-auto">
-  <div class="w-full px-6 flex flex-col gap-6 text-xs">
-    <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
-      <span>&copy; {$year} {$siteName} &middot; {$tagline}</span>
-      <div class="flex gap-5">
-        <a href="{$mainUrl}" class="hover:text-white transition-colors">www.rarl-lab.com</a>
-        <a href="login.php" class="hover:text-white transition-colors">Member Login</a>
-        <a href="verify.php" class="hover:text-white transition-colors">Verify Certificate</a>
+<footer class="mt-auto border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-sm">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+    <div class="grid grid-cols-2 md:grid-cols-[1.6fr_1fr_1fr_1fr] gap-x-6 gap-y-10">
+      <div class="col-span-2 md:col-span-1">
+        <img src="{$mark}" alt="" class="w-9 h-9 rounded-lg"/>
+        <p class="mt-4 font-semibold text-gray-900 dark:text-white">Robotics &amp; Automation Research Lab</p>
+        <address class="not-italic mt-1 text-gray-600 dark:text-gray-400">Queens Building, Leicester<br/>LE1 9BH, United Kingdom</address>
       </div>
+      {$html}
     </div>
-    <div class="flex flex-col sm:flex-row justify-between items-center gap-2 pt-4 border-t border-white/10 text-white/35">
-      <span><i class="fa-solid fa-globe"></i> Website: <a href="{$mainUrl}" class="hover:text-white transition-colors">www.rarl-lab.com</a></span>
-      <span><i class="fa-solid fa-location-dot"></i> Robotics &amp; Automation Research Lab (RARL), Queens Building, Leicester, LE1 9BH, United Kingdom</span>
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-3 text-gray-500">
+      <span>&copy; {$year} RARL</span>
+      <button type="button" data-theme-toggle class="py-2 hover:text-gray-900 dark:hover:text-white"><span class="dark:hidden">Dark mode</span><span class="hidden dark:inline">Light mode</span></button>
     </div>
   </div>
 </footer>

@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
         if ($title && $url && $catId) {
             $pdo->prepare("INSERT INTO resources (category_id,title,description,url,type,is_featured,access_level) VALUES (?,?,?,?,?,?,?)")
                 ->execute([$catId, $title, $desc, $url, $type, $feat, $access]);
-            $_SESSION['flash'] = ['type'=>'success','msg'=>'Resource added. Members see it in the Learning hub and their Home feed.'];
+            $_SESSION['flash'] = ['type'=>'success','msg'=>'Resource added. Members see it on the Resources page and their Home feed.'];
         }
         header('Location: resources.php'); exit;
     }
@@ -139,16 +139,16 @@ adminWrap(function() use ($categories, $resources, $catCounts) {
     <?php };
 ?>
 <div class="rarl-page-head">
-  <div><h1>Learning</h1><p>Courses, talks, books and tools members see in the Learning hub, grouped by topic.</p></div>
+  <div><h1>Resources</h1><p>Courses, books, tools and links, grouped by topic. Slides and PDFs have their own page: <a href="talks.php" class="underline">Talks &amp; slides</a>.</p></div>
   <div class="flex flex-wrap gap-2">
-    <a href="../resources.php" target="_blank" class="rarl-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> View hub</a>
+    <a href="../resources.php" target="_blank" class="rarl-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> View page</a>
     <button type="button" class="rarl-btn" data-amodal="cat-modal" data-cat-new><i class="fa-solid fa-folder-plus"></i> New topic</button>
     <button type="button" class="rarl-btn rarl-btn-primary" data-amodal="res-modal" data-res-new <?= $categories ? '' : 'disabled title="Create a topic first"' ?>><i class="fa-solid fa-plus"></i> Add resource</button>
   </div>
 </div>
 
 <?php if (!$categories): ?>
-<div class="rarl-card rarl-empty"><i class="fa-solid fa-folder-open text-3xl mb-3 block"></i><p class="font-semibold text-[color:var(--fg)]">Start with a topic</p><p class="mt-1">Topics group resources in the hub, e.g. "Motion Planning" or "ROS 2".</p><button type="button" class="rarl-btn rarl-btn-primary mt-4" data-amodal="cat-modal" data-cat-new><i class="fa-solid fa-folder-plus"></i> Create the first topic</button></div>
+<div class="rarl-card rarl-empty"><i class="fa-solid fa-folder-open text-3xl mb-3 block"></i><p class="font-semibold text-[color:var(--fg)]">Start with a topic</p><p class="mt-1">Topics group resources on the page, e.g. "Motion Planning" or "ROS 2".</p><button type="button" class="rarl-btn rarl-btn-primary mt-4" data-amodal="cat-modal" data-cat-new><i class="fa-solid fa-folder-plus"></i> Create the first topic</button></div>
 <?php else: ?>
 <div class="flex gap-2 overflow-x-auto pb-1 mb-5">
   <a href="resources.php" class="rarl-btn rarl-btn-sm <?= $cat ? '' : 'rarl-btn-dark' ?>">All <span class="opacity-70"><?= count($resources) ?></span></a>
@@ -196,12 +196,12 @@ adminWrap(function() use ($categories, $resources, $catCounts) {
 </div>
 <?php endif; ?>
 
-<?php adminModalOpen('res-modal', '<span data-title-new>Add a resource</span><span data-title-edit hidden>Edit resource</span>', 'Appears in the Learning hub and in members\' Home feed.', ['form' => true, 'width' => '600px']); ?>
+<?php adminModalOpen('res-modal', '<span data-title-new>Add a resource</span><span data-title-edit hidden>Edit resource</span>', 'Appears on the Resources page and in members\' Home feed.', ['form' => true, 'width' => '600px']); ?>
   <input type="hidden" name="action" value="add_resource"><input type="hidden" name="res_id" value="">
   <?php $resField(); ?>
 <?php adminModalClose('Save resource', '', true); ?>
 
-<?php adminModalOpen('cat-modal', '<span data-title-new>New topic</span><span data-title-edit hidden>Edit topic</span>', 'Topics group resources in the Learning hub.', ['form' => true, 'width' => '480px']); ?>
+<?php adminModalOpen('cat-modal', '<span data-title-new>New topic</span><span data-title-edit hidden>Edit topic</span>', 'Topics group resources on the Resources page.', ['form' => true, 'width' => '480px']); ?>
   <input type="hidden" name="action" value="add_category"><input type="hidden" name="cat_id" value="">
   <div class="grid grid-cols-[72px_1fr] gap-3">
     <div><label class="rarl-label" for="cat_icon">Emoji</label><input id="cat_icon" name="cat_icon" value="📚" maxlength="4" class="rarl-input text-center text-lg"/></div>
@@ -239,4 +239,4 @@ adminWrap(function() use ($categories, $resources, $catCounts) {
 })();
 </script>
 <?= bulkBarScript() ?>
-<?php }, 'resources', 'Learning');
+<?php }, 'resources', 'Resources');

@@ -21,6 +21,6 @@
   "shortcuts": [
     { "name": "Events", "short_name": "Events", "url": "./events.php?source=pwa", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "My membership & ID card", "short_name": "Membership", "url": "./membership.php?source=pwa", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Learning hub", "short_name": "Learning", "url": "./resources.php?source=pwa", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Resources", "short_name": "Resources", "url": "./resources.php?source=pwa", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

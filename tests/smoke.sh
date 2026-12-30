@@ -45,7 +45,7 @@ PY
 
 echo "Public pages"
 G="$WORK/guest.jar"
-for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
+for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=machine-learning" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
   check guest "$G" "$p"
 done
 
@@ -60,7 +60,7 @@ grep -q 'Sign in\|name="password"' "$WORK/page.html" && fail "member login did n
 echo "Admin pages"
 A="$WORK/admin.jar"
 curl -s -c "$A" -b "$A" -o /dev/null -d "step=password&u=admin&p=ci-admin" "$BASE/admin/login.php"
-for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php resources.php people.php \
+for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php resources.php people.php \
          certificates.php "certificates.php?view=history" membership-certificates.php templates.php newsletter.php compose-email.php email-queue.php email-check.php \
          settings.php security.php partnerships.php plans.php migrate.php backup.php standing.php "standing.php?show=below" id-cards.php "id-cards.php?show=nophoto"; do
   check admin "$A" "admin/$p"
@@ -98,6 +98,31 @@ check admin "$A" "admin/event-registrations.php?event=1"
 grep -q 'Ada Updated' "$WORK/page.html" || fail "guest is missing from the admin attendee list"
 curl -s -b "$A" "$BASE/admin/event-registrations.php?event=1&export=csv" | grep -q 'Swarm robotics' || fail "attendee CSV is missing the guest's research interest"
 check admin "$A" "admin/events.php"
+
+echo "View-only talks (seeded by tests/ci-db.php)"
+code() { curl -s -o "$WORK/slide.bin" -w '%{http_code}' "$@"; }
+want() { [ "$2" = "$3" ] && echo "  ok   $1 ($3)" || fail "$1: expected $2, got $3"; }
+curl -s -b "$G" "$BASE/talk.php?s=ci-swarm-robotics" >"$WORK/talk.html"
+SRC=$(python3 - "$WORK/talk.html" <<'PY'
+import re, sys, json
+m = re.search(r"data-viewer='([^']+)'", open(sys.argv[1], encoding='utf-8').read())
+print(json.loads(m.group(1))['src'] if m else '')
+PY
+)
+[ -n "$SRC" ] || fail "the talk page has no viewer"
+want "page with a signed link" 200 "$(code -H 'X-RARL-Viewer: 1' "$BASE/$SRC&p=1")"
+[ "$(head -c 3 "$WORK/slide.bin" | od -An -tx1 | tr -d ' \n')" != ffd8ff ] || fail "a page was sent as a plain JPEG"
+want "same link opened directly" 403 "$(code "$BASE/$SRC&p=1")"
+want "same link in an <img>" 403 "$(code -H 'X-RARL-Viewer: 1' -H 'Sec-Fetch-Dest: image' "$BASE/$SRC&p=1")"
+want "tampered link" 403 "$(code -H 'X-RARL-Viewer: 1' "$BASE/${SRC%?}x&p=1")"
+want "link used for another talk" 403 "$(code -H 'X-RARL-Viewer: 1' "$BASE/${SRC/d=1&/d=2&}&p=1")"
+want "page past the end" 404 "$(code -H 'X-RARL-Viewer: 1' "$BASE/$SRC&p=3")"
+want "hidden talk" 404 "$(code "$BASE/talk.php?s=ci-hidden-talk")"
+want "hidden talk's cover" 404 "$(code "$BASE/slide.php?cover=ci-hidden-talk")"
+want "public cover" 200 "$(code "$BASE/slide.php?cover=ci-swarm-robotics")"
+curl -s "$BASE/talk.php?s=ci-members-talk" | grep -q "data-viewer=" && fail "a visitor got the viewer of a members-only talk"
+curl -s -b "$M" "$BASE/talk.php?s=ci-members-talk" | grep -q "data-viewer=" || fail "a member cannot open a members-only talk"
+curl -s "$BASE/resources.php?view=talks" | grep -q "CI Hidden Talk" && fail "a hidden talk is listed"
 
 if grep -qE 'PHP (Fatal|Parse)' "$WORK/server.log"; then fail "server log has PHP errors:"; grep -E 'PHP (Fatal|Parse)' "$WORK/server.log" | head -5; fi
 [ "$FAILED" = 0 ] && echo "All smoke checks passed." || { echo "Smoke checks FAILED."; exit 1; }
