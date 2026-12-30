@@ -1,0 +1,79 @@
+/**
+ * The look of every admin page, loaded last (admin/layout.php).
+ * Idea: fewer outlines. Sections are told apart by space, soft white surfaces and
+ * type size; borders are kept for things you type into.
+ */
+:root{--bg:#f6f5f9;--fg:#1b1624;--muted:#efedf4;--muted-fg:#625b70;--border:#e7e4ee;--line:#e2deea;--radius:.75rem}
+body{background:radial-gradient(900px 420px at 100% -80px,#e9e3fb 0,transparent 70%),radial-gradient(700px 380px at 45% -160px,#ffe7e1 0,transparent 70%),var(--bg)!important;background-repeat:no-repeat!important}
+.rarl-admin-content{padding:2.25rem clamp(1rem,3vw,3rem) 4rem;max-width:1480px}
+.rarl-admin-content .bg-gray-50{background-color:#f7f5fa}
+
+/* Side menu: part of the page, not another card */
+.app-sidebar-panel{background:none;box-shadow:none;border-radius:0}
+#admin-sidebar nav{scrollbar-width:none;mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+#admin-sidebar nav::-webkit-scrollbar{display:none}
+.app-nav-item{flex-shrink:0;height:2.15rem;border-radius:.7rem}
+.app-nav-item>i{color:#827a92;opacity:1;font-size:.9rem}
+.app-nav-item:hover{background:rgba(60,35,95,.06)}
+.app-nav-item[aria-current="page"],.app-nav-item[aria-current="page"]:hover{background:#fff;box-shadow:0 1px 2px rgba(40,25,65,.06),0 8px 18px -12px rgba(40,25,65,.35)}
+.app-nav-item[aria-current="page"]>i{color:var(--primary)}
+.rarl-nav-group-label{text-transform:none;letter-spacing:0;font-size:.78rem;font-weight:500;padding:1.1rem .75rem .3rem;color:#6f687e}
+.app-nav-search{background:rgba(60,35,95,.06)}
+#admin-sidebar .border-t{border-color:var(--line)}
+@media(max-width:767px){.app-sidebar-panel{background:#fbfafd;border-radius:1.25rem;box-shadow:0 24px 60px -20px rgba(27,22,36,.5)}}
+
+/* Page heading */
+.rarl-page-head{align-items:center;margin-bottom:2rem}
+.rarl-page-head h1,.rarl-admin-content>h1.text-2xl,.rarl-admin-content h1.text-2xl{font-weight:600!important;font-size:clamp(1.6rem,1.3rem + .9vw,2.1rem)!important;letter-spacing:-.035em}
+.rarl-page-head p{font-size:.95rem;color:var(--muted-fg);margin-top:.35rem}
+
+/* Surfaces: soft and borderless */
+.rarl-card,.rarl-stat,.rarl-admin-content .bg-white.border.rounded-2xl,.rarl-admin-content .bg-white.border.border-gray-200.rounded-2xl{border-color:transparent!important;border-radius:1.35rem!important;box-shadow:0 1px 1px rgba(40,25,65,.03),0 14px 34px -26px rgba(40,25,65,.4)!important}
+.rarl-card-title{font-weight:600;font-size:1.02rem;letter-spacing:-.015em}
+.rarl-card>.border-b:first-child{border-bottom-color:transparent}
+.rarl-admin-content .divide-gray-100>:not([hidden])~:not([hidden]){border-color:#f0edf5}
+.rarl-stat{padding:1.3rem 1.4rem}
+.rarl-stat-label{font-size:.83rem;font-weight:500}
+.rarl-stat-value{font-weight:600;font-size:2rem;letter-spacing:-.04em;margin-top:.5rem}
+a.rarl-stat:hover{background:#fff;box-shadow:0 1px 1px rgba(40,25,65,.04),0 20px 38px -22px rgba(40,25,65,.5)!important}
+.rarl-stat.is-active{box-shadow:0 0 0 2px var(--primary)!important}
+
+/* Buttons */
+.rarl-btn{height:2.45rem;padding:0 1.1rem;border-color:transparent;background:#fff;box-shadow:0 1px 2px rgba(40,25,65,.07),0 0 0 1px rgba(40,25,65,.05)}
+.rarl-btn:hover{background:#fff;border-color:transparent;box-shadow:0 2px 4px rgba(40,25,65,.08),0 0 0 1px rgba(40,25,65,.14)}
+.rarl-btn-sm{height:2.05rem;padding:0 .8rem}
+.rarl-btn-primary,.rarl-btn-primary:hover{color:#fff;box-shadow:0 8px 18px -10px rgba(204,7,3,.75)}
+.rarl-btn-primary{background:var(--primary)}.rarl-btn-primary:hover{background:var(--primary-dark)}
+.rarl-btn-dark{background:var(--fg)}.rarl-btn-dark,.rarl-btn-dark:hover{color:#fff}.rarl-btn-dark:hover{background:#33293f}
+
+/* Fields */
+.rarl-input,.rarl-admin-content input.border-gray-300:not([type=checkbox]):not([type=radio]):not([type=file]),.rarl-admin-content select.border-gray-300,.rarl-admin-content textarea.border-gray-300{border-color:#938c9f!important;background-color:#fff}
+.rarl-input{height:2.6rem}textarea.rarl-input{height:auto}
+
+/* Tabs and tables */
+.rarl-tabs{background:rgba(60,35,95,.07);border-radius:.9rem;padding:4px}
+.rarl-tabs a,.rarl-tabs button{border-radius:.65rem}
+.rarl-table thead th,.rarl-admin-content table thead th,.rarl-admin-content table thead{background:transparent!important}
+.rarl-table thead th,.rarl-admin-content table thead th{border-color:#eeebf3!important}
+.rarl-table tbody td{border-color:#f3f0f7;padding-block:.9rem}
+.rarl-table tbody tr:hover td,.rarl-admin-content table tbody tr:hover{background:#faf8fc}
+.rarl-empty{padding:4rem 1.5rem;font-size:.95rem}
+.rarl-empty>i:first-child{color:#c3b8d6}
+dialog.rarl-amodal,.rarl-dialog,.rarl-drawer{border-radius:1.6rem}
+@media(max-width:639px){dialog.rarl-amodal,.rarl-drawer{border-radius:1.6rem 1.6rem 0 0}.rarl-admin-content{padding-top:1.25rem}}
+.rarl-amodal-head{border-bottom-color:transparent;padding:1.5rem 1.6rem .5rem}.rarl-amodal-head h2{font-size:1.2rem;font-weight:600}
+.rarl-amodal-body{padding:1rem 1.6rem 1.5rem}.rarl-amodal-foot{background:#fff;padding:1rem 1.6rem 1.35rem}
+
+/* Dashboard: greeting and numbers on one coloured band */
+.ad-hello{margin-bottom:1.75rem;padding:2.25rem 2.5rem 2rem;border-radius:1.75rem;color:#241b33;background:radial-gradient(55% 110% at 95% 0,#cfd9ff 0,transparent 70%),radial-gradient(45% 100% at 60% 115%,#ffd3c9 0,transparent 70%),radial-gradient(45% 90% at 100% 100%,#e6cdfb 0,transparent 70%),#f1ebfb}
+.ad-hello-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1.25rem 2rem}
+.ad-hello h1{font-weight:600;font-size:clamp(1.8rem,1.3rem + 1.5vw,2.5rem);line-height:1.1;letter-spacing:-.04em}
+.ad-hello p{margin-top:.5rem;color:#51475f}
+.ad-hello-acts{display:flex;flex-wrap:wrap;gap:.5rem}
+.ad-hello-acts a{display:inline-flex;align-items:center;gap:.5rem;height:2.5rem;padding:0 1.05rem;border-radius:99px;background:rgba(255,255,255,.75);font-size:.87rem;font-weight:500}
+.ad-hello-acts a:hover{background:#fff}.ad-hello-acts a:first-child{background:#1b1624;color:#fff}.ad-hello-acts a:first-child:hover{background:var(--primary)}
+.ad-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5rem;margin-top:2.5rem}
+.ad-nums a{display:flex;flex-direction:column}.ad-nums b{font-family:Sora,Inter,sans-serif;font-weight:600;font-size:2.6rem;line-height:1;letter-spacing:-.05em}
+.ad-nums span{margin-top:.6rem;font-weight:500;font-size:.92rem}.ad-nums small{font-size:.8rem;color:#5a5068}
+.ad-nums a:hover span{text-decoration:underline;text-underline-offset:3px}.ad-nums .is-hot b{color:#b80602}
+@media(max-width:800px){.ad-hello{padding:1.6rem 1.4rem}.ad-nums{grid-template-columns:1fr 1fr}}

@@ -33,18 +33,6 @@ INSERT INTO `settings` (`key`, `value`) VALUES
 ('partner_contact_email',   'info@rarl-lab.com')
 ON DUPLICATE KEY UPDATE `value` = `value`;
 
--- from schema.sql
-INSERT INTO `resource_categories` (`name`, `slug`, `icon_emoji`, `description`, `display_order`) VALUES
-('Scientific Writing',  'scientific-writing',  '✍️', 'Learn how to write impactful research papers and academic documents.', 1),
-('Research Methodology','research-methodology','🔬', 'Fundamentals of designing and conducting research.', 2),
-('Machine Learning',    'machine-learning',    '🤖', 'Tutorials and courses on ML algorithms and applications.', 3),
-('Artificial Intelligence','artificial-intelligence','🧠','Foundations and advanced topics in AI.', 4),
-('Programming',         'programming',         '💻', 'Python, MATLAB, and other tools for researchers.', 5),
-('Statistics',          'statistics',          '📊', 'Statistical methods for research analysis.', 6),
-('Publishing & Journals','publishing',         '📄', 'How to navigate academic publishing and peer review.', 7),
-('LaTeX',               'latex',               '📝', 'Document preparation for academic writing.', 8)
-ON DUPLICATE KEY UPDATE `slug` = `slug`;
-
 -- from 002_v2_features.sql
 INSERT INTO `membership_plans` (`slug`,`name`,`tagline`,`description`,`audience`,`regular_price`,`display_order`) VALUES
 ('free',         'Free',         'Open to every researcher',      'Full community access at no cost — individuals and labs alike.', 'both',       NULL,    1),

@@ -103,6 +103,8 @@ $head = fn(string $t, string $href = '', string $more = '') => '<div class="flex
     </ul>
   </section>
 
+  <?= journalPromoHtml('row', 'mt-24') ?>
+
 <?php else: ?>
 
   <?php if ($talks): ?>

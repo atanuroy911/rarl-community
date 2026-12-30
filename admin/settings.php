@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
 
     // Checkboxes (e.g. popup_enabled) must be explicitly zeroed when unchecked
     if (isset($_POST['settings'])) {
-        $checkboxKeys = ['popup_enabled', 'registrations_open', 'membership_enabled'];
+        $checkboxKeys = ['popup_enabled', 'journal_promo', 'registrations_open', 'membership_enabled'];
         foreach ($checkboxKeys as $ck) {
             if (!isset($_POST['settings'][$ck])) $_POST['settings'][$ck] = '0';
         }
@@ -285,6 +285,12 @@ adminWrap(function() use ($set) {
             class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red"/>
         </div>
       </div>
+    </div>
+
+    <!-- Journal -->
+    <div class="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
+      <?php $cardHead('fa-book', 'Journal'); ?>
+      <label class="flex items-center gap-3 text-sm"><input type="checkbox" role="switch" name="settings[journal_promo]" value="1" <?= ($set['journal_promo'] ?? '1') === '1' ? 'checked' : '' ?> class="rarl-switch"/> Promote the RAD journal on the homepage, Research, Resources, talk pages and the member home</label>
     </div>
 
     <!-- Homepage Popup -->

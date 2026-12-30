@@ -175,6 +175,7 @@ echo htmlHead('Home');
 
   <!-- ── Right: coming up ──────────────────────────────── -->
   <aside class="order-3 md:order-none space-y-4 min-w-0 md:col-start-2 lg:col-start-auto lg:sticky lg:top-[88px]">
+    <?= journalPromoHtml('card') ?>
     <section class="rarl-panel overflow-hidden">
       <div class="px-4 pt-4 pb-2 flex items-center justify-between"><h2 class="text-sm font-bold text-gray-900 dark:text-white">Upcoming events</h2><a href="events.php" class="text-xs font-semibold text-gray-500 hover:text-rarl-red">See all</a></div>
       <?php if (!$upcoming): ?><p class="px-4 pb-4 text-sm text-gray-500">No events scheduled right now — new ones will show up in your feed.</p><?php endif; ?>

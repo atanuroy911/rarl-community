@@ -485,6 +485,7 @@ CREATE TABLE IF NOT EXISTS `talks` (
   `page_count` int(11) NOT NULL DEFAULT 0,
   `page_width` int(11) NOT NULL DEFAULT 1600,
   `page_height` int(11) NOT NULL DEFAULT 900,
+  `cover_page` int(11) NOT NULL DEFAULT 1 COMMENT 'page shown as the thumbnail',
   `watermark` tinyint(1) NOT NULL DEFAULT 1,
   `access_level` enum('public','member') NOT NULL DEFAULT 'public',
   `is_published` tinyint(1) NOT NULL DEFAULT 1,

@@ -68,6 +68,9 @@ jobs:
           export ADMIN_PASSWORD_HASH="$(php -r 'echo password_hash("ci-admin", PASSWORD_DEFAULT);')"
           bash tests/smoke.sh
 
+      - name: Reading talk titles and speakers from slides
+        run: node tests/slide-info.mjs
+
       - name: Duplicate warnings and blog sharing
         run: php tests/features.php
 

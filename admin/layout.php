@@ -204,6 +204,7 @@ function htmlAdminHead(string $title): void {
   .rarl-nav-count{margin-left:auto;min-width:1.25rem;height:1.25rem;padding:0 .35rem;border-radius:999px;background:var(--primary);color:#fff;font-size:.6875rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 </style>
 ' . stylesHeadHtml(true, '../') . '
+<link rel="stylesheet" href="../assets/admin-look.css?v=' . (int)@filemtime(__DIR__ . '/../assets/admin-look.css') . '"/>
 </head><body class="bg-gray-100 text-gray-900 min-h-screen">
 <script>
   // ── Toasts: rarlToast(msg, "success" | "error" | "info") ──

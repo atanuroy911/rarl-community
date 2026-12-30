@@ -124,11 +124,11 @@ adminWrap(function() use ($categories, $resources, $catCounts) {
     $cat = (int)($_GET['cat'] ?? 0);
     $shown = $cat ? array_values(array_filter($resources, fn($r) => (int)$r['category_id'] === $cat)) : $resources;
     // One form, two modes: the modal is filled from a row's data-res JSON for editing.
-    $resField = function () use ($categories, $types) { ?>
+    $resField = function () use ($categories, $catCounts, $types) { ?>
       <div><label class="rarl-label" for="res_title">Title <span class="text-rarl-red">*</span></label><input id="res_title" name="res_title" required class="rarl-input" placeholder="Modern Robotics (Lynch &amp; Park)"/></div>
       <div><label class="rarl-label" for="res_url">Link <span class="text-rarl-red">*</span></label><input id="res_url" name="res_url" type="url" required class="rarl-input" placeholder="https://…"/></div>
       <div class="grid sm:grid-cols-2 gap-3">
-        <div><label class="rarl-label" for="cat_id">Category <span class="text-rarl-red">*</span></label><select id="cat_id" name="cat_id" required class="rarl-input"><option value="">Choose…</option><?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>"><?= ex($c['name']) ?></option><?php endforeach; ?></select></div>
+        <div><label class="rarl-label" for="cat_id">Category <span class="text-rarl-red">*</span></label><select id="cat_id" name="cat_id" required class="rarl-input"><option value="">Choose…</option><?php foreach ($categories as $c): if (!$c['is_published'] && empty($catCounts[$c['id']])) continue; /* hidden and unused */ ?><option value="<?= (int)$c['id'] ?>"><?= ex($c['name']) ?></option><?php endforeach; ?></select></div>
         <div><label class="rarl-label" for="res_type">Kind</label><select id="res_type" name="res_type" class="rarl-input"><?php foreach ($types as $k => $l): ?><option value="<?= $k ?>"><?= $l ?></option><?php endforeach; ?></select></div>
       </div>
       <div><label class="rarl-label" for="res_desc">Short description</label><textarea id="res_desc" name="res_desc" rows="3" class="rarl-input" placeholder="Why it's worth a member's time"></textarea></div>

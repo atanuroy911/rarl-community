@@ -3195,6 +3195,48 @@ function registrationFormEnhancerJs(string $formId, string $draftKey, string $bu
 HTML;
 }
 
+// ── The journal ────────────────────────────────────────────
+const JOURNAL_URL = 'https://journal.hovin.press/index.php/RAD';
+
+/**
+ * Promotes the RAD journal. $kind: 'feature' (wide, homepage), 'row' (inside a page), 'card' (narrow column).
+ * Turned off in Admin → Settings → Journal.
+ */
+function journalPromoHtml(string $kind = 'row', string $class = ''): string {
+    if (setting('journal_promo', '1') !== '1') return '';
+    $url = JOURNAL_URL; $v = (int)@filemtime(__DIR__ . '/assets/journal/rad-cover.jpg');
+    $cover = '<a href="' . $url . '" target="_blank" rel="noopener" class="jr-cover" tabindex="-1" aria-hidden="true"><img src="assets/journal/rad-cover.jpg?v=' . $v . '" width="640" height="869" alt="" loading="' . ($kind === 'feature' ? 'eager' : 'lazy') . '"/></a>';
+    $text = [
+        'feature' => 'Our new peer-reviewed, open-access journal, published by Hovin Publishing with the academic support of RARL. Send us your original research, methods, experimental results and reviews.',
+        'row'     => 'Our new peer-reviewed, open-access journal is open for submissions.',
+        'card'    => 'Our new peer-reviewed, open-access journal is open for submissions.',
+    ][$kind];
+    $css = '';
+    static $done = false;
+    if (!$done) { $done = true; $css = '<style>
+.jr{position:relative;display:grid;align-items:center;color:#fff;border-radius:1.5rem;background:radial-gradient(70% 120% at 100% 0,#2f6fd0 0,transparent 65%),radial-gradient(50% 90% at 0 100%,#5a1230 0,transparent 70%),#0a1a48}
+.jr-cover{display:block}.jr-cover img{width:100%;height:auto;border-radius:.6rem;box-shadow:0 30px 60px -20px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.12)}
+.jr h2{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;line-height:1.12;color:#fff;text-wrap:balance}
+.jr p{color:#d5def5}.jr-acts{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.4rem}
+.jr-btn{display:inline-flex;align-items:center;min-height:46px;padding:0 1.5rem;border-radius:999px;background:#fff;color:#0a1a48;font-weight:600}.jr-btn:hover{background:#dfe8ff}
+.jr-link{display:inline-flex;align-items:center;min-height:44px;color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.45)}.jr-link:hover{text-decoration-color:#fff}
+.jr a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.jr-feature{grid-template-columns:minmax(0,1fr) 300px;gap:3rem;padding:3.5rem 4rem}.jr-feature h2{font-size:clamp(1.8rem,1.1rem + 2.6vw,3.1rem);max-width:15ch}.jr-feature p{margin:1.2rem 0 2rem;font-size:1.08rem;line-height:1.6;max-width:46ch}
+.jr-feature .jr-cover{margin:-5.5rem 0;transform:rotate(3deg);transition:transform .5s cubic-bezier(.2,.9,.25,1)}.jr-feature:hover .jr-cover{transform:rotate(0)}
+.jr-row{grid-template-columns:104px minmax(0,1fr) auto;gap:1.75rem;padding:1.4rem 2rem 1.4rem 1.6rem}.jr-row h2{font-size:1.3rem}.jr-row p{margin-top:.35rem}.jr-row .jr-cover{margin:-2.2rem 0 -.2rem}
+.jr-card{gap:1rem;padding:1.25rem;border-radius:1rem}.jr-card h2{font-size:1.1rem}.jr-card p{margin:.4rem 0 .9rem;font-size:.875rem}.jr-card .jr-cover{width:46%}.jr-card .jr-btn{min-height:44px;font-size:.9rem;padding:0 1.2rem}
+@media(max-width:900px){.jr-feature{grid-template-columns:1fr;gap:1.75rem;padding:2rem 1.5rem 2.25rem}.jr-feature .jr-cover{order:-1;width:46%;margin:-3.5rem 0 0;transform:rotate(-3deg)}}
+@media(max-width:700px){.jr-row{grid-template-columns:84px minmax(0,1fr);gap:1rem 1.2rem;padding:1.25rem}.jr-row .jr-acts{grid-column:1/-1}.jr-row h2{font-size:1.1rem}}
+@media(prefers-reduced-motion:reduce){.jr-cover{transition:none!important}}
+</style>'; }
+    $h = '<h2>Robotics, Automation and Digital Twins</h2><p>' . $text . '</p>';
+    $submit = '<a href="' . $url . '/about/submissions" target="_blank" rel="noopener" class="jr-btn">Submit a paper</a>';
+    $about = '<a href="' . $url . '" target="_blank" rel="noopener" class="jr-link">' . ($kind === 'feature' ? 'About the journal' : 'Visit the journal') . '</a>';
+    $acts = '<div class="jr-acts">' . $submit . $about . '</div>';
+    return '<section class="jr jr-' . $kind . ' ' . $class . '" aria-label="Our journal">' . $css
+        . match ($kind) { 'feature' => '<div>' . $h . $acts . '</div>' . $cover, 'card' => $cover . '<div>' . $h . $acts . '</div>', default => $cover . '<div>' . $h . '</div>' . $acts } . '</section>';
+}
+
 function publicFooter(): string {
     $year     = date('Y');
     $mainUrl  = MAIN_SITE_URL;
@@ -3204,7 +3246,7 @@ function publicFooter(): string {
         ? ['register.php' => 'Join RARL', 'login.php' => 'Sign in']
         : ['membership.php' => 'Membership &amp; ID card', 'profile.php' => 'Profile &amp; settings'];
     $cols = [
-        'Explore' => ['events.php' => 'Events', 'resources.php?view=talks' => 'Talks &amp; slides', 'videos.php' => 'Recordings', 'resources.php' => 'Resources', 'publications.php' => 'Research'],
+        'Explore' => ['events.php' => 'Events', 'resources.php?view=talks' => 'Talks &amp; slides', 'videos.php' => 'Recordings', 'resources.php' => 'Resources', 'publications.php' => 'Research', JOURNAL_URL => 'RAD journal'],
         'RARL'    => ['community.php' => 'Updates', 'people.php' => 'Leadership &amp; chapters', 'directory.php' => 'Member roster', 'partners.php' => 'Partner with us', $mainUrl => 'Main website'],
         'Members' => $account + ['verify.php' => 'Verify a certificate', 'mailto:' . $mail => 'Contact us'],
     ];

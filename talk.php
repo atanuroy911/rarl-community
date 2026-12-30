@@ -69,6 +69,8 @@ $url = talkUrl($t);
     </div>
   </div>
 
+  <?= journalPromoHtml('row', 'mt-20') ?>
+
   <?php if ($more): ?>
   <section class="mt-16">
     <h2 class="font-heading text-xl text-gray-900 dark:text-white mb-5">More talks</h2>

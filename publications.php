@@ -56,6 +56,7 @@ $statusBadge = ['pending' => ['In review', 'bg-amber-50 text-amber-800 dark:bg-a
   </div>
 </section>
 
+<?php if ($journal = journalPromoHtml('row')): ?><div class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-2"><?= $journal ?></div><?php endif; ?>
 <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 grid lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
   <div class="space-y-4 min-w-0">
     <?= renderFlash() ?>

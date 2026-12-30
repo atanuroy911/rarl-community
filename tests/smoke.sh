@@ -55,7 +55,7 @@ PY
 }
 
 G="$WORK/guest.jar"
-if part public; then echo "Public pages"; for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=machine-learning" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
+if part public; then echo "Public pages"; for p in index.php events.php "events.php?event=999" "events.php?event=1&k=bad" "events.php?ics=999" videos.php publications.php resources.php "resources.php?view=talks" "resources.php?view=talks&event=1" "resources.php?cat=digital-twins" "talk.php?s=ci-swarm-robotics" "talk.php?s=ci-members-talk" "talk.php?s=nope" "embed.php?s=ci-swarm-robotics" community.php directory.php partners.php people.php search.php?q=robot verify.php verify.php?id=nope login.php register.php register-individual.php register-lab.php forgot-password.php sitemap.php robots.php; do
   check guest "$G" "$p"
 done; fi
 
@@ -137,6 +137,12 @@ has 'CI Hidden Talk' "$BASE/resources.php?view=talks" && fail "a hidden talk is 
 
 echo "Duplicate warnings"
 AT=$(curl -s -b "$A" "$BASE/admin/talks.php" -o "$WORK/talks.html"; grep -o 'name="acsrf" value="[^"]*"' "$WORK/talks.html" | head -1 | sed 's/.*value="//;s/"//')
+c=$(curl -s -b "$A" -o "$WORK/th.jpg" -w '%{http_code} %{content_type}' "$BASE/admin/talks.php?thumb=1&n=2"); [ "$c" = "200 image/jpeg" ] && echo "  ok   page pictures for choosing a thumbnail" || fail "thumbnail choices: $c"
+c=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/admin/talks.php?thumb=1&n=2"); [ "$c" = 302 ] && echo "  ok   page pictures need an admin" || fail "page picture without admin: $c"
+curl -s -o "$WORK/c1" "$BASE/slide.php?cover=ci-swarm-robotics"
+curl -s -b "$A" -o /dev/null --data-urlencode "acsrf=$AT" -d "action=save&id=1&title=CI Swarm Robotics&speaker_name=Ci Speaker&event_id=1&watermark=1&cover_page=2" "$BASE/admin/talks.php"
+curl -s -o "$WORK/c2" "$BASE/slide.php?cover=ci-swarm-robotics"
+[ -s "$WORK/c2" ] && ! cmp -s "$WORK/c1" "$WORK/c2" && echo "  ok   another page becomes the thumbnail" || fail "changing the thumbnail page did nothing"
 has 'CI Public Webinar' -b "$A" -d "acsrf=$AT&dup_kind=event" --data-urlencode "ev_title=CI public webinar" "$BASE/admin/duplicates.php" || fail "a duplicate event was not noticed"
 has '"matches":[]' -b "$A" -d "acsrf=$AT&dup_kind=event" --data-urlencode "ev_title=Something entirely new" "$BASE/admin/duplicates.php" || fail "a new event was called a duplicate"
 want "duplicate check without signing in" 302 "$(code -d "dup_kind=event&ev_title=x" "$BASE/admin/duplicates.php")"

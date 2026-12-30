@@ -38,6 +38,15 @@ function talkDir(string $key = ''): string {
 function talkPagePath(string $key, int $page, bool $thumb = false): string {
     return talkDir($key) . '/' . ($thumb ? 't' : 'p') . sprintf('%03d', $page) . '.jpg';
 }
+/** Makes a page the cover picture used on cards, in shared links and on the blog. */
+function talkSetCover(string $key, int $page): bool {
+    $from = talkPagePath($key, $page); $to = talkDir($key) . '/cover.jpg';
+    if (!is_file($from)) return false;
+    $im = function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($from) : false;
+    if (!$im) return copy($from, $to);
+    $small = imagesx($im) > 1000 ? imagescale($im, 1000, -1, IMG_BICUBIC) : $im;
+    return imagejpeg($small ?: $im, $to . '.tmp', 86) && rename($to . '.tmp', $to);
+}
 function talkDeleteFiles(string $key): void {
     $dir = talkDir($key);
     if (!is_dir($dir)) return;
@@ -88,7 +97,7 @@ function talkUrl(array $t, bool $absolute = true): string {
     return ($absolute ? rtrim(SITE_URL, '/') . '/' : '') . 'talk.php?s=' . rawurlencode($t['slug']);
 }
 function talkCoverUrl(array $t, bool $absolute = false): string {
-    return ($absolute ? rtrim(SITE_URL, '/') . '/' : '') . 'slide.php?cover=' . rawurlencode($t['slug']) . '&v=' . substr($t['storage_key'], 0, 8);
+    return ($absolute ? rtrim(SITE_URL, '/') . '/' : '') . 'slide.php?cover=' . rawurlencode($t['slug']) . '&v=' . substr($t['storage_key'], 0, 8) . '-' . (int)($t['cover_page'] ?? 1);
 }
 /** The code to paste into a WordPress "Custom HTML" block. */
 function talkEmbedCode(array $t): string {

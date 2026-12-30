@@ -8,7 +8,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/layout.php';
 $pdo = db();
-$ready = talksReady() && $pdo->query("SHOW COLUMNS FROM talks LIKE 'blog_post_id'")->fetchColumn();
+$ready = talksReady() && $pdo->query("SHOW COLUMNS FROM talks LIKE 'cover_page'")->fetchColumn();
 
 $fields = function (array $p): array {
     return [
@@ -21,6 +21,16 @@ $fields = function (array $p): array {
         'watermark' => !empty($p['watermark']) ? 1 : 0, 'is_published' => !empty($p['hidden']) ? 0 : 1,
     ];
 };
+
+// Small page pictures for choosing the thumbnail of an existing talk.
+if (isset($_GET['thumb'])) {
+    session_write_close();
+    $s = $pdo->prepare('SELECT storage_key FROM talks WHERE id = ?'); $s->execute([(int)$_GET['thumb']]);
+    $f = ($k = $s->fetchColumn()) ? talkPagePath($k, max(1, (int)($_GET['n'] ?? 1)), true) : '';
+    if (!is_file($f)) { http_response_code(404); exit; }
+    header('Content-Type: image/jpeg'); header('Content-Length: ' . filesize($f)); header('Cache-Control: private, max-age=86400');
+    readfile($f); exit;
+}
 
 // ── Upload steps, called by the script below ───────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
@@ -65,9 +75,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
         if (!$size || !is_file(talkDir($key) . '/cover.jpg')) $out(['error' => 'No pages were uploaded.'], 422);
         $pageCols = ['storage_key' => $key, 'page_count' => $pages, 'page_width' => $size[0], 'page_height' => $size[1], 'kind' => $size[0] >= $size[1] ? 'slides' : 'document',
                      'file_hash' => preg_match('/^[a-f0-9]{64}$/', (string)($_POST['file_hash'] ?? '')) ? $_POST['file_hash'] : null];
-        if ($id = (int)($_POST['replace'] ?? 0)) {   // new version of an existing talk: same link, new pages
-            $old = $pdo->prepare('SELECT storage_key FROM talks WHERE id = ?'); $old->execute([$id]); $oldKey = $old->fetchColumn();
+        $cover = (int)($_POST['cover_page'] ?? 1);
+        if ($id = (int)($_POST['replace'] ?? 0)) {   // new version of an existing talk: same link, same thumbnail page, new pages
+            $old = $pdo->prepare('SELECT storage_key, cover_page FROM talks WHERE id = ?'); $old->execute([$id]); [$oldKey, $cover] = $old->fetch(PDO::FETCH_NUM) ?: [null, 1];
             if (!$oldKey) $out(['error' => 'That talk was deleted.'], 404);
+        }
+        $pageCols['cover_page'] = $cover = max(1, min($pages, (int)$cover));
+        if ($cover > 1 && !talkSetCover($key, $cover)) $pageCols['cover_page'] = 1;
+        if ($id) {
             $pdo->prepare('UPDATE talks SET ' . implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($pageCols))) . ' WHERE id = ?')->execute([...array_values($pageCols), $id]);
             talkDeleteFiles($oldKey);
         } else {
@@ -91,6 +106,8 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
         if ($cols['title'] === '') $_SESSION['flash'] = ['type' => 'error', 'msg' => 'A talk needs a title.'];
         else {
             $pdo->prepare('UPDATE talks SET ' . implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($cols))) . ' WHERE id = ?')->execute([...array_values($cols), $id]);
+            $cover = max(1, min((int)$talk['page_count'], (int)($_POST['cover_page'] ?? $talk['cover_page'])));
+            if ($cover !== (int)$talk['cover_page'] && talkSetCover($talk['storage_key'], $cover)) $pdo->prepare('UPDATE talks SET cover_page = ? WHERE id = ?')->execute([$cover, $id]);
             $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Saved. The link stays the same.'];
         }
     } elseif ($action === 'toggle' && $talk) {
@@ -151,7 +168,7 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
 
 $talks  = $ready ? $pdo->query(TALK_SELECT . ' ORDER BY t.created_at DESC, t.id DESC')->fetchAll() : [];
 $events = $pdo->query('SELECT id, title, event_date FROM events ORDER BY event_date IS NULL, event_date DESC LIMIT 100')->fetchAll();
-$topics = $pdo->query('SELECT id, name FROM resource_categories ORDER BY display_order, name')->fetchAll();
+$topics = $pdo->query('SELECT id, name FROM resource_categories WHERE is_published = 1 OR id IN (SELECT category_id FROM talks) ORDER BY display_order, name')->fetchAll();
 
 $blog = $ready ? blogConfig() : null;
 
@@ -165,49 +182,48 @@ adminWrap(function () use ($talks, $events, $topics, $ready, $blog) {
         <label class="flex items-center gap-2"><input type="checkbox" role="switch" name="members_only" value="1" class="rarl-switch"> Members only</label>
         <label class="flex items-center gap-2"><input type="checkbox" role="switch" name="hidden" value="1" class="rarl-switch"> Hidden for now</label>
       </div><?php };
+    $fan = array_slice(array_values(array_filter($talks, fn($t) => $t['is_published'])), 0, 3);
+    $live = count(array_filter($talks, fn($t) => $t['is_published'])); $views = array_sum(array_column($talks, 'views'));
 ?>
-<style>
-  .tk-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;text-align:center;padding:2.75rem 1.5rem;border:1.5px dashed var(--border);border-radius:1rem;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
-  .tk-drop:hover,.tk-drop:focus-within,.tk-drop.over{border-color:#CC0703;background:#fffafa}
-  .tk-drop input{position:absolute;opacity:0;pointer-events:none}
-  .tk-row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:1rem;padding:1rem;border-top:1px solid var(--border)}
-  .tk-thumb{aspect-ratio:16/10;border-radius:.5rem;overflow:hidden;background:var(--muted);display:grid;place-items:center;color:var(--muted-fg)}
-  .tk-thumb canvas,.tk-thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
-  .tk-prog{height:4px;border-radius:4px;background:var(--muted);overflow:hidden}.tk-prog i{display:block;height:100%;width:0;background:#16a34a;transition:width .2s}
-  @media(max-width:560px){.tk-row{grid-template-columns:72px minmax(0,1fr)}}
-</style>
-<div class="rarl-page-head">
-  <div><h1>Talks &amp; slides</h1><p>Presentations people can read on the website but not download or copy. Each gets its own link.</p></div>
+<link rel="stylesheet" href="../assets/talks-admin.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/talks-admin.css') ?>"/>
+<?php if (!$ready): ?><div class="rarl-page-head"><div><h1>Talks &amp; slides</h1></div></div><div class="rarl-card p-5 text-sm">Run the pending database update first (Database page).</div><?php return; endif; ?>
+<div class="tk-studio">
+<header class="rarl-page-head">
+  <div><h1>Talks &amp; slides</h1><p><?= $talks ? $live . ' live, read ' . number_format($views) . ' time' . ($views == 1 ? '' : 's') . '. People can read them here but not download or copy them.' : 'Presentations people can read on the website but not download or copy.' ?></p></div>
   <div class="flex flex-wrap gap-2">
-    <?php if ($ready): ?><button type="button" class="rarl-btn" data-amodal="blog-modal"><i class="fa-brands fa-wordpress"></i> <?= $blog ? 'Blog settings' : 'Connect the blog' ?></button><?php endif; ?>
+    <button type="button" class="rarl-btn" data-amodal="blog-modal"><i class="fa-brands fa-wordpress"></i> <?= $blog ? 'Blog settings' : 'Connect the blog' ?></button>
     <a href="../resources.php?view=talks" target="_blank" class="rarl-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> View page</a>
   </div>
-</div>
-<?php if (!$ready): ?><div class="rarl-card p-5 text-sm">Run the pending database update first (Database page).</div><?php return; endif; ?>
+</header>
 
 <label class="tk-drop" id="tk-drop">
   <input type="file" id="tk-files" accept=".pdf,application/pdf" multiple>
-  <i class="fa-solid fa-file-arrow-up text-2xl text-[color:var(--muted-fg)] mb-2"></i>
-  <span class="font-semibold">Drop PDFs here, or click to choose</span>
-  <span class="text-sm text-[color:var(--muted-fg)]">Several at once is fine. For PowerPoint, choose File, Save As, PDF first.</span>
+  <span class="tk-drop-text">
+    <span class="tk-drop-title">Drop your slides here</span>
+    <span class="tk-drop-sub">Add one PDF or a whole webinar. The title, speaker and affiliation are read from the title page, and you check them before anything goes live.</span>
+    <span class="tk-drop-btn"><i class="fa-solid fa-plus"></i> Choose PDFs</span>
+    <span class="tk-drop-hint">PowerPoint? Choose File, Save As, PDF first.</span>
+  </span>
+  <span class="tk-fan" aria-hidden="true"><?php for ($i = 0; $i < 3; $i++): ?><span><?php if (isset($fan[$i])): ?><img src="../<?= ex(talkCoverUrl($fan[$i])) ?>" alt=""><?php else: ?><i></i><i></i><i></i><?php endif; ?></span><?php endfor; ?></span>
 </label>
 
-<form id="tk-form" class="rarl-card mt-5 overflow-hidden" hidden>
-  <div class="p-4 sm:p-5 space-y-4">
-    <h2 class="rarl-card-title">New talks</h2>
-    <div class="grid sm:grid-cols-2 gap-3">
+<form id="tk-form" hidden>
+  <div class="tk-shared">
+    <h2>For all of these</h2>
+    <div class="tk-shared-grid">
       <div><label class="rarl-label" for="n-event">Presented at</label><?php $eventSel('n-event'); ?></div>
       <div><label class="rarl-label" for="n-topic">Topic</label><?php $topicSel('n-topic'); ?></div>
+      <div><label class="rarl-label" for="n-cover">Thumbnail page</label><select id="n-cover" class="rarl-input"><option value="auto">Title page (automatic)</option><?php foreach ([1, 2, 3, 4, 5] as $n): ?><option value="<?= $n ?>">Page <?= $n ?></option><?php endforeach; ?></select></div>
     </div>
     <?php $switches(); ?>
   </div>
   <div id="tk-rows"></div>
-  <div class="p-4 sm:p-5 border-t border-[color:var(--border)] flex flex-wrap items-center gap-4">
-    <div class="flex flex-wrap gap-x-6 gap-y-3 text-sm me-auto">
-      <label class="flex items-center gap-2"><input type="checkbox" role="switch" id="tk-updates" checked class="rarl-switch"> Post in Updates</label>
-      <?php if ($blog): ?><label class="flex items-center gap-2"><input type="checkbox" role="switch" id="tk-blog" checked class="rarl-switch"> <?= $blog['status'] === 'draft' ? 'Draft a post on' : 'Post on' ?> <?= ex(blogHost($blog)) ?></label><?php endif; ?>
+  <div class="tk-bar">
+    <span id="tk-status" role="status"></span>
+    <div class="tk-bar-opts">
+      <label><input type="checkbox" role="switch" id="tk-updates" checked class="rarl-switch"> Post in Updates</label>
+      <?php if ($blog): ?><label><input type="checkbox" role="switch" id="tk-blog" checked class="rarl-switch"> <?= $blog['status'] === 'draft' ? 'Draft a post on' : 'Post on' ?> <?= ex(blogHost($blog)) ?></label><?php endif; ?>
     </div>
-    <span id="tk-status" class="text-sm text-[color:var(--muted-fg)]" role="status"></span>
     <button type="submit" class="rarl-btn rarl-btn-primary" id="tk-publish" disabled>Publish</button>
   </div>
 </form>
@@ -215,35 +231,41 @@ adminWrap(function () use ($talks, $events, $topics, $ready, $blog) {
 <input type="file" id="tk-replace" accept=".pdf,application/pdf" hidden>
 
 <?php if ($talks): ?>
-<div class="rarl-card overflow-hidden mt-6">
-  <div class="px-5 py-4"><h2 class="rarl-card-title">All talks <span class="font-normal text-[color:var(--muted-fg)]"><?= count($talks) ?></span></h2></div>
-  <?php foreach ($talks as $t): ?>
-  <div class="tk-row items-center <?= $t['is_published'] ? '' : 'opacity-70' ?>" data-row="<?= (int)$t['id'] ?>">
-    <a href="../<?= ex(talkUrl($t, false)) ?>" target="_blank" class="tk-thumb" tabindex="-1" aria-hidden="true"><img src="../<?= ex(talkCoverUrl($t)) ?>" alt="" loading="lazy"></a>
-    <div class="min-w-0">
-      <div class="flex flex-wrap items-center gap-1.5"><span class="font-semibold text-sm"><?= ex($t['title']) ?></span>
-        <?php if (!$t['is_published']): ?><span class="rarl-badge">Hidden</span><?php endif; ?><?php if ($t['access_level'] === 'member'): ?><span class="rarl-badge rarl-badge-amber"><i class="fa-solid fa-lock"></i> Members</span><?php endif; ?></div>
-      <p class="text-xs text-[color:var(--muted-fg)] mt-0.5" data-info><?= implode(' · ', array_filter([ex($t['speaker_name']), ex($t['event_title']), (int)$t['page_count'] . ($t['kind'] === 'document' ? ' pages' : ' slides'), number_format((int)$t['views']) . ' views'])) ?></p>
-      <div class="flex flex-wrap items-center gap-1 mt-2">
-        <button type="button" class="rarl-btn rarl-btn-sm" data-copy="<?= ex(talkUrl($t)) ?>"><i class="fa-solid fa-link"></i> <span>Copy link</span></button>
-        <button type="button" class="rarl-btn rarl-btn-sm" data-copy="<?= htmlspecialchars(talkEmbedCode($t), ENT_QUOTES) ?>" title="Paste into a Custom HTML block on rarl-lab.com"><i class="fa-solid fa-code"></i> <span>Copy blog embed</span></button>
-        <?php if ($t['blog_post_url']): ?><a href="<?= ex($t['blog_post_url']) ?>" target="_blank" rel="noopener" class="rarl-btn rarl-btn-sm"><i class="fa-brands fa-wordpress"></i> On the blog</a>
-        <?php elseif ($blog && $t['is_published'] && $t['access_level'] === 'public'): ?><form method="POST" data-confirm="Post “<?= ex($t['title']) ?>” on <?= ex(blogHost($blog)) ?>?" data-confirm-ok="Post"><?= acsrfField() ?><input type="hidden" name="action" value="blog_post"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="rarl-btn rarl-btn-sm"><i class="fa-brands fa-wordpress"></i> Post to blog</button></form><?php endif; ?>
-        <button type="button" class="rarl-btn rarl-btn-sm" data-amodal="tk-modal" data-edit='<?= ex(json_encode(['id' => (int)$t['id'], 'title' => html_entity_decode($t['title'], ENT_QUOTES), 'speaker_name' => html_entity_decode((string)$t['speaker_name'], ENT_QUOTES), 'speaker_affiliation' => html_entity_decode((string)$t['speaker_affiliation'], ENT_QUOTES), 'description' => html_entity_decode((string)$t['description'], ENT_QUOTES), 'event_id' => $t['event_id'], 'category_id' => $t['category_id'], 'members_only' => $t['access_level'] === 'member', 'watermark' => (bool)$t['watermark'], 'hidden' => !$t['is_published']], JSON_HEX_APOS)) ?>'><i class="fa-solid fa-pen"></i> Edit</button>
-        <button type="button" class="rarl-icon-btn" data-replace="<?= (int)$t['id'] ?>" title="Upload a new version (the link stays the same)"><i class="fa-solid fa-arrows-rotate"></i></button>
-        <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="rarl-icon-btn" title="<?= $t['is_published'] ? 'Hide' : 'Show' ?>" data-no-loading><i class="fa-solid <?= $t['is_published'] ? 'fa-eye-slash' : 'fa-eye' ?>"></i></button></form>
-        <form method="POST" data-confirm="Delete “<?= ex($t['title']) ?>”? Its link will stop working."><?= acsrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="rarl-icon-btn danger" title="Delete"><i class="fa-solid fa-trash"></i></button></form>
-      </div>
+<section class="tk-library">
+  <div class="tk-library-head"><h2>Your talks</h2><?php if (count($talks) > 6): ?><input type="search" id="tk-find" class="rarl-input" placeholder="Find a talk or speaker" aria-label="Find a talk or speaker"><?php endif; ?></div>
+  <div class="tk-gallery">
+  <?php foreach ($talks as $t):
+    $edit = ['id' => (int)$t['id'], 'title' => html_entity_decode($t['title'], ENT_QUOTES), 'speaker_name' => html_entity_decode((string)$t['speaker_name'], ENT_QUOTES), 'speaker_affiliation' => html_entity_decode((string)$t['speaker_affiliation'], ENT_QUOTES), 'description' => html_entity_decode((string)$t['description'], ENT_QUOTES), 'event_id' => $t['event_id'], 'category_id' => $t['category_id'], 'members_only' => $t['access_level'] === 'member', 'watermark' => (bool)$t['watermark'], 'hidden' => !$t['is_published'], 'cover_page' => (int)$t['cover_page'], 'pages' => (int)$t['page_count'], 'v' => substr($t['storage_key'], 0, 8)]; ?>
+  <article class="tk-card<?= $t['is_published'] ? '' : ' is-hidden' ?>" data-row="<?= (int)$t['id'] ?>" data-find="<?= ex(mb_strtolower(html_entity_decode($t['title'] . ' ' . $t['speaker_name'] . ' ' . $t['event_title'], ENT_QUOTES))) ?>">
+    <a href="../<?= ex(talkUrl($t, false)) ?>" target="_blank" class="tk-cover" tabindex="-1" aria-hidden="true"><img src="../<?= ex(talkCoverUrl($t)) ?>" alt="" loading="lazy">
+      <span class="tk-tags"><?php if (!$t['is_published']): ?><span>Hidden</span><?php endif; ?><?php if ($t['access_level'] === 'member'): ?><span><i class="fa-solid fa-lock"></i> Members</span><?php endif; ?></span></a>
+    <h3><a href="../<?= ex(talkUrl($t, false)) ?>" target="_blank"><?= ex($t['title']) ?></a></h3>
+    <p data-info><?= implode(' · ', array_filter([ex($t['speaker_name']), (int)$t['page_count'] . ($t['kind'] === 'document' ? ' pages' : ' slides'), number_format((int)$t['views']) . ((int)$t['views'] === 1 ? ' view' : ' views')])) ?></p>
+    <div class="tk-acts">
+      <button type="button" data-amodal="tk-modal" data-edit='<?= ex(json_encode($edit, JSON_HEX_APOS)) ?>'><i class="fa-solid fa-pen"></i> Edit</button>
+      <button type="button" data-copy="<?= ex(talkUrl($t)) ?>"><i class="fa-solid fa-link"></i> <span>Copy link</span></button>
+      <details class="tk-menu"><summary aria-label="More for <?= ex($t['title']) ?>"><i class="fa-solid fa-ellipsis"></i></summary><div>
+        <?php if ($t['blog_post_url']): ?><a href="<?= ex($t['blog_post_url']) ?>" target="_blank" rel="noopener"><i class="fa-brands fa-wordpress"></i> Open blog post</a>
+        <?php elseif ($blog && $t['is_published'] && $t['access_level'] === 'public'): ?><form method="POST" data-confirm="Post “<?= ex($t['title']) ?>” on <?= ex(blogHost($blog)) ?>?" data-confirm-ok="Post"><?= acsrfField() ?><input type="hidden" name="action" value="blog_post"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button><i class="fa-brands fa-wordpress"></i> Post to blog</button></form><?php endif; ?>
+        <button type="button" data-copy="<?= htmlspecialchars(talkEmbedCode($t), ENT_QUOTES) ?>"><i class="fa-solid fa-code"></i> <span>Copy blog embed</span></button>
+        <button type="button" data-replace="<?= (int)$t['id'] ?>"><i class="fa-solid fa-arrows-rotate"></i> Upload a new version</button>
+        <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button data-no-loading><i class="fa-solid <?= $t['is_published'] ? 'fa-eye-slash' : 'fa-eye' ?>"></i> <?= $t['is_published'] ? 'Hide from the site' : 'Show on the site' ?></button></form>
+        <form method="POST" data-confirm="Delete “<?= ex($t['title']) ?>”? Its link will stop working."><?= acsrfField() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="is-danger"><i class="fa-solid fa-trash"></i> Delete</button></form>
+      </div></details>
     </div>
-  </div>
+  </article>
   <?php endforeach; ?>
-</div>
+  </div>
+  <p class="tk-none" hidden>No talk matches that.</p>
+</section>
 <?php endif; ?>
 
-<p class="text-sm text-[color:var(--muted-fg)] mt-6 max-w-2xl">Your PDF stays on your computer: only pictures of its pages are uploaded, so keep the original. Visitors can't download, copy or print the slides. No website can stop a screenshot, which is what the watermark is for: it shows the member number of whoever is reading.</p>
+<p class="tk-foot">Your PDF stays on your computer: only pictures of its pages are uploaded, so keep the original. Visitors can't download, copy or print the slides. No website can stop a screenshot, which is what the watermark is for: it shows the member number of whoever is reading.</p>
+</div>
 
-<?php adminModalOpen('tk-modal', 'Edit talk', '', ['form' => true, 'width' => '600px']); ?>
-  <input type="hidden" name="action" value="save"><input type="hidden" name="id">
+<?php adminModalOpen('tk-modal', 'Edit talk', '', ['form' => true, 'width' => '680px']); ?>
+  <input type="hidden" name="action" value="save"><input type="hidden" name="id"><input type="hidden" name="cover_page">
+  <div><span class="rarl-label">Thumbnail page</span><div id="e-strip"></div></div>
   <div><label class="rarl-label" for="e-title">Title</label><input id="e-title" name="title" required maxlength="300" class="rarl-input"></div>
   <div class="grid sm:grid-cols-2 gap-3">
     <div><label class="rarl-label" for="e-sp">Speaker</label><input id="e-sp" name="speaker_name" maxlength="255" class="rarl-input"></div>
@@ -275,8 +297,9 @@ adminWrap(function () use ($talks, $events, $topics, $ready, $blog) {
 
 <script type="module">
 const CSRF = <?= json_encode($GLOBALS['acsrf']) ?>, MAX = <?= TALK_MAX_PAGES ?>;
+const {readTitlePage, fromFileName} = await import(<?= json_encode('../assets/slide-info.js?v=' . (int)@filemtime(__DIR__ . '/../assets/slide-info.js')) ?>);
 const $ = (s, r = document) => r.querySelector(s);
-const form = $('#tk-form'), rows = $('#tk-rows'), publish = $('#tk-publish'), statusEl = $('#tk-status');
+const drop = $('#tk-drop'), form = $('#tk-form'), rows = $('#tk-rows'), publish = $('#tk-publish'), statusEl = $('#tk-status');
 let pdfjs, items = [], queue = Promise.resolve(), saving = false;
 
 const lib = () => pdfjs ??= import(new URL('../libs/pdfjs/pdf.min.js', location.href)).then(m => {
@@ -314,16 +337,20 @@ async function checkDuplicates(it) {
   if (twin) found.unshift({title: field(twin, 'title') || twin.file.name, where: 'this list', date: '', link: '#tk-form', why: 'The same PDF'});
   it.dup = found;
   $('.rarl-dup', it.el)?.remove();
-  if (found.length) $('.min-w-0', it.el).append(rarlDuplicateNote(found));
+  if (found.length) $('.tk-fields', it.el).append(rarlDuplicateNote(found));
 }
 
-// PDF → page pictures → server. onPage(done, total, firstPageCanvas)
-async function convert(file, onPage, stopped = () => false) {
+// PDF → page pictures → server. onPage(done, total, smallPicture)
+async function openPdf(file) {
   if (!/\.pdf$/i.test(file.name)) throw new Error(/\.pptx?$/i.test(file.name) ? 'This is a PowerPoint file. In PowerPoint choose File, Save As, PDF, then add the PDF here.' : 'Only PDF files can be added.');
   const m = await lib(); let doc;
   const base = new URL('../libs/pdfjs/', location.href).href;
   try { doc = await m.getDocument({data: await file.arrayBuffer(), cMapUrl: base + 'cmaps/', cMapPacked: true, standardFontDataUrl: base + 'standard_fonts/', isEvalSupported: false}).promise; }
   catch (e) { throw new Error(e?.name === 'PasswordException' ? 'This PDF has a password. Save a copy without one.' : 'This file could not be read as a PDF.'); }
+  return doc;
+}
+async function convert(file, onPage, stopped = () => false) {
+  const doc = await openPdf(file);
   if (doc.numPages > MAX) throw new Error('This PDF has ' + doc.numPages + ' pages. The limit is ' + MAX + '.');
   const {key} = await api('start');
   try {
@@ -337,7 +364,7 @@ async function convert(file, onPage, stopped = () => false) {
       const d = {key, n, full: await jpeg(c, .88), thumb: await jpeg(shrink(c, 360), .8)};
       if (n === 1) d.cover = await jpeg(shrink(c, 1000), .84);
       await api('page', d);
-      onPage(n, doc.numPages, n === 1 ? shrink(c, 360) : null);
+      onPage(n, doc.numPages, d.thumb);
       page.cleanup(); c.width = c.height = 0;
     }
   } catch (e) { api('cancel', {key}).catch(() => {}); throw e; }
@@ -345,11 +372,16 @@ async function convert(file, onPage, stopped = () => false) {
   return {key, pages};
 }
 
-// "Jane Doe - Swarm robotics.pdf" → speaker + title
-function guess(name) {
-  const s = name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
-  const m = s.match(/^(.{3,60}?)\s+[-–—]\s+(.{3,})$/);
-  return m ? {speaker: m[1], title: m[2]} : {speaker: '', title: s};
+// A row of page pictures; the chosen one becomes the thumbnail.
+function strip(onPick) {
+  const el = document.createElement('div'); el.className = 'tk-strip'; el.setAttribute('role', 'radiogroup'); el.setAttribute('aria-label', 'Thumbnail page');
+  const mark = n => el.querySelectorAll('button').forEach(b => { const on = +b.dataset.n === n; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mark(+b.dataset.n); onPick(+b.dataset.n, b); } });
+  el.addEventListener('keydown', e => { const d = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key], b = d && (d > 0 ? document.activeElement.nextElementSibling : document.activeElement.previousElementSibling); if (d) e.preventDefault(); if (b) { b.focus(); b.click(); } });
+  return {el, mark, add(n, src) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.n = n; b.tabIndex = -1; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); b.setAttribute('aria-label', 'Page ' + n);
+    const i = new Image(); i.loading = 'lazy'; i.alt = ''; i.src = src; const t = document.createElement('span'); t.textContent = n; b.append(i, t); el.append(b); return b;
+  }, show(n) { const b = $('[data-n="' + n + '"]', el); if (b) el.scrollLeft = b.offsetLeft - el.offsetLeft - 40; }};
 }
 
 function refresh() {
@@ -357,36 +389,69 @@ function refresh() {
   form.hidden = !items.length;
   publish.disabled = saving || busy || !ok.length;
   publish.textContent = form.hidden_.checked ? 'Save as hidden' : ok.length > 1 ? 'Publish ' + ok.length + ' talks' : 'Publish';
-  statusEl.textContent = saving ? 'Saving…' : busy ? 'Preparing pages…' : '';
+  statusEl.textContent = saving ? 'Saving…' : busy ? 'Preparing pages, ' + ok.length + ' of ' + live.length + ' ready' : ok.length ? (ok.length === 1 ? '1 talk' : ok.length + ' talks') + ' ready' : '';
+  drop.classList.toggle('is-small', !!items.length);
 }
 form.hidden_ = form.elements.namedItem('hidden'); form.hidden_.addEventListener('change', refresh);
 
+const coverAll = $('#n-cover');
+let reading = Promise.resolve();
 function add(file) {
-  const g = guess(file.name), el = document.createElement('div'), it = {state: 'busy', el, file}; items.push(it);
-  el.className = 'tk-row';
-  el.innerHTML = '<div><div class="tk-thumb"><i class="fa-solid fa-file-pdf"></i></div></div><div class="min-w-0 space-y-2">'
-    + '<div class="flex gap-2"><input class="rarl-input" data-f="title" maxlength="300" aria-label="Title" placeholder="Title of the talk"><button type="button" class="rarl-icon-btn danger" title="Remove" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></div>'
-    + '<div class="grid sm:grid-cols-2 gap-2"><input class="rarl-input" data-f="speaker_name" maxlength="255" aria-label="Speaker" placeholder="Speaker"><input class="rarl-input" data-f="speaker_affiliation" maxlength="255" aria-label="Affiliation" placeholder="Affiliation"></div>'
-    + '<div class="tk-prog"><i></i></div><p class="text-xs text-[color:var(--muted-fg)]" data-note role="status">Waiting…</p></div>';
-  $('[data-f=title]', el).value = g.title; $('[data-f=speaker_name]', el).value = g.speaker;
-  const note = $('[data-note]', el), bar = $('.tk-prog i', el);
-  $('button', el).onclick = () => { it.gone = true; if (it.key) api('cancel', {key: it.key}).catch(() => {}); items = items.filter(x => x !== it); el.remove(); refresh(); };
+  const el = document.createElement('article'), it = {state: 'busy', el, file, cover: 1, titlePage: 1, thumbs: []}; items.push(it);
+  el.className = 'tk-new';
+  el.innerHTML = '<div class="tk-stage"><div class="tk-cover is-empty"><i class="fa-solid fa-file-pdf"></i><img alt="" hidden></div><div class="tk-prog"><i></i></div></div>'
+    + '<div class="tk-fields"><button type="button" class="tk-remove" title="Remove" aria-label="Remove this talk"><i class="fa-solid fa-xmark"></i></button>'
+    + '<textarea class="tk-title" data-f="title" rows="1" maxlength="300" aria-label="Title" placeholder="Reading the title page…"></textarea>'
+    + '<div class="tk-who"><label><i class="fa-solid fa-user" aria-hidden="true"></i><input data-f="speaker_name" maxlength="255" aria-label="Speaker" placeholder="Speaker"></label><label><i class="fa-solid fa-building-columns" aria-hidden="true"></i><input data-f="speaker_affiliation" maxlength="255" aria-label="Affiliation" placeholder="Affiliation"></label></div>'
+    + '<p class="tk-note" data-read></p><div data-strip><p class="tk-strip-label">Thumbnail</p></div><p class="tk-note" data-note role="status">Waiting…</p></div>';
+  const note = $('[data-note]', el), read = $('[data-read]', el), bar = $('.tk-prog i', el), cover = $('.tk-cover', el), big = $('img', cover), title = $('.tk-title', el);
+  const grow = () => { title.style.height = 'auto'; title.style.height = title.scrollHeight + 'px'; };
+  title.addEventListener('input', grow); title.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  const pick = n => {   // shows page n as the thumbnail once its picture exists
+    it.cover = n; st.mark(n); if (it.thumbs[n]) { big.src = it.thumbs[n]; big.hidden = false; cover.classList.remove('is-empty'); }
+  };
+  const st = strip(n => { it.picked = true; pick(n); });
+  $('[data-strip]', el).append(st.el);
+  it.wanted = () => coverAll.value === 'auto' ? it.titlePage : +coverAll.value;
+  it.auto = () => { if (it.picked) return; const n = it.wanted(); pick(n); st.show(n); };
+  $('.tk-remove', el).onclick = () => { it.gone = true; if (it.key) api('cancel', {key: it.key}).catch(() => {}); it.thumbs.forEach(u => URL.revokeObjectURL(u)); items = items.filter(x => x !== it); el.remove(); refresh(); };
   rows.append(el); refresh();
-  it.checked = fingerprint(file).then(h => { it.hash = h; return checkDuplicates(it); });
+  el.addEventListener('input', e => { if (e.target.dataset.f) { e.target.dataset.typed = '1'; } });
+
+  // Title, speaker and affiliation first: it is quick, so all rows fill in while pages are still being prepared.
+  const info = reading = reading.then(async () => {
+    let r = {...fromFileName(file.name), affiliation: '', page: 1, from: 'file'};
+    if (!it.gone && /\.pdf$/i.test(file.name)) try { const doc = await openPdf(file); r = await readTitlePage(doc, file.name); doc.destroy(); } catch {}
+    if (it.gone) return;
+    title.placeholder = 'Title of the talk';
+    for (const [k, v] of [['title', r.title], ['speaker_name', r.speaker], ['speaker_affiliation', r.affiliation]]) { const f = $('[data-f=' + k + ']', el); if (!f.dataset.typed) f.value = v; }
+    grow(); it.titlePage = r.page; it.auto();
+    const missing = [!r.speaker && 'speaker', !r.affiliation && 'affiliation'].filter(Boolean);
+    read.textContent = r.from === 'file' ? 'This PDF has no title page we could read, so the title is its file name.' : 'Read from page ' + r.page + '. ' + (missing.length ? 'No ' + missing.join(' or ') + ' found there, so please add it if you know it.' : 'Give it a quick check.');
+    read.classList.toggle('is-warn', r.from === 'file' || !r.speaker);
+  });
+  it.checked = Promise.all([info, fingerprint(file)]).then(([, h]) => { it.hash = h; return checkDuplicates(it); });
   el.addEventListener('change', e => { if (/^(title|speaker_name)$/.test(e.target.dataset.f)) it.checked = checkDuplicates(it); });
   // One file at a time keeps memory use low on long lists.
   queue = queue.then(async () => {
     if (it.gone) return;
     try {
-      const r = await convert(file, (n, total, first) => { bar.style.width = n / total * 100 + '%'; note.textContent = 'Page ' + n + ' of ' + total; if (first) $('.tk-thumb', el).replaceChildren(first); }, () => it.gone);
+      const r = await convert(file, (n, total, small) => {
+        bar.style.width = n / total * 100 + '%'; note.textContent = 'Preparing page ' + n + ' of ' + total;
+        st.add(n, it.thumbs[n] = URL.createObjectURL(small));
+        if (n === 1 || n === it.cover) { const c = it.cover; if (it.thumbs[c]) pick(c); else { big.src = it.thumbs[1]; big.hidden = false; cover.classList.remove('is-empty'); } }
+      }, () => it.gone);
       if (it.gone) { api('cancel', {key: r.key}).catch(() => {}); return; }
-      Object.assign(it, r, {state: 'ready'}); note.textContent = r.pages + (r.pages === 1 ? ' page' : ' pages') + ', ready';
-    } catch (e) { it.state = 'failed'; if (!it.gone) { note.textContent = e.message; note.style.color = '#b91c1c'; $('.tk-prog', el).remove(); } }
+      Object.assign(it, r, {state: 'ready'}); await info;
+      if (it.cover > r.pages) pick(it.titlePage);
+      st.show(it.cover); el.classList.add('is-ready'); note.textContent = r.pages + (r.pages === 1 ? ' page' : ' pages') + ', ready to publish';
+    } catch (e) { it.state = 'failed'; if (!it.gone) { note.textContent = e.message; note.classList.add('is-bad'); read.textContent = ''; $('.tk-prog', el).remove(); $('[data-strip]', el).remove(); } }
     refresh();
   });
 }
+coverAll.onchange = () => items.forEach(i => { if (i.state === 'failed') return; i.picked = false; if (i.pages && i.wanted() > i.pages) return; i.auto(); });
 
-const drop = $('#tk-drop'), input = $('#tk-files');
+const input = $('#tk-files');
 input.onchange = () => { [...input.files].forEach(add); input.value = ''; };
 ['dragover', 'dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.toggle('over', t === 'dragover'); if (t === 'drop') [...e.dataTransfer.files].forEach(add); }));
 
@@ -403,7 +468,7 @@ form.addEventListener('submit', async e => {
   try {
     for (const i of todo) {
       const f = Object.fromEntries([...i.el.querySelectorAll('[data-f]')].map(x => [x.dataset.f, x.value]));
-      i.id = (await api('finish', {...shared, ...f, key: i.key, pages: i.pages, file_hash: i.hash})).id; i.saved = true;
+      i.id = (await api('finish', {...shared, ...f, key: i.key, pages: i.pages, cover_page: i.cover, file_hash: i.hash})).id; i.saved = true;
     }
   } catch (err) { saving = false; refresh(); statusEl.textContent = err.message; return; }
   const done = $('#tk-done'); window.onbeforeunload = null; saving = 'leaving';
@@ -422,9 +487,16 @@ document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
 });
 const ef = $('#tk-modal form');
 document.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
-  const d = JSON.parse(b.dataset.edit); ef.reset();
+  const {pages, v, ...d} = JSON.parse(b.dataset.edit); ef.reset();
+  const st = strip(n => ef.elements.namedItem('cover_page').value = n);
+  for (let n = 1; n <= pages; n++) st.add(n, 'talks.php?thumb=' + d.id + '&n=' + n + '&v=' + v);
+  $('#e-strip').replaceChildren(st.el); st.mark(d.cover_page); setTimeout(() => st.show(d.cover_page), 60);
   for (const [k, v] of Object.entries(d)) { const f = ef.elements.namedItem(k); if (f.type === 'checkbox') f.checked = v; else f.value = v ?? ''; }
 }));
+document.addEventListener('click', e => document.querySelectorAll('.tk-menu[open]').forEach(m => { if (!m.contains(e.target) || (e.target.closest('button') && !e.target.closest('[data-copy]'))) m.open = false; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.tk-menu[open]').forEach(m => { m.open = false; $('summary', m).focus(); }); });
+const find = $('#tk-find');
+if (find) find.oninput = () => { const q = find.value.trim().toLowerCase(); let n = 0; document.querySelectorAll('.tk-card').forEach(c => { c.hidden = !c.dataset.find.includes(q); n += !c.hidden; }); $('.tk-none').hidden = n > 0; };
 const rep = $('#tk-replace'); let repId = 0;
 document.querySelectorAll('[data-replace]').forEach(b => b.onclick = () => { repId = b.dataset.replace; rep.click(); });
 rep.onchange = async () => {

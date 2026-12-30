@@ -27,4 +27,24 @@ return [
             $upd->execute([$u['starts_at_utc'], $u['ends_at_utc'], eventNewShareToken(), $e['id']]);
         }
     },
+
+    // The site's topics. They live here, not in seed.sql, so a topic an admin
+    // deletes stays deleted. Older topics are hidden, not removed: Admin →
+    // Resources can show them again.
+    '2026-12-30 topics: Robotics, Automation, Digital Twins' => function (PDO $pdo): void {
+        $pdo->exec("UPDATE resource_categories SET is_published = 0, display_order = display_order + 10 WHERE slug NOT IN ('robotics', 'automation', 'digital-twins')");
+        $add = $pdo->prepare('INSERT INTO resource_categories (name, slug, icon_emoji, description, display_order) VALUES (?,?,?,?,?)
+                              ON DUPLICATE KEY UPDATE is_published = 1, display_order = VALUES(display_order)');
+        $add->execute(['Robotics', 'robotics', '🤖', 'Robot design, control, perception and service robots.', 1]);
+        $add->execute(['Automation', 'automation', '⚙️', 'Industrial automation, control systems and smart manufacturing.', 2]);
+        $add->execute(['Digital Twins', 'digital-twins', '🌐', 'Virtual models of robots, machines and processes, kept in step with the real ones.', 3]);
+    },
+
+    // Announces the journal once in Updates and on every member's home page.
+    '2026-12-30 updates: RAD journal launch' => function (PDO $pdo): void {
+        $pdo->prepare("INSERT INTO announcements (title, content, type, is_pinned, is_published, link_url, link_label) VALUES (?,?,'opportunity',0,1,?,'Submit a paper')")->execute([
+            'Our new journal: Robotics, Automation and Digital Twins (RAD)',
+            "RARL is the academic supporter of a new peer-reviewed, open-access journal, published by Hovin Publishing.\n\nIt welcomes original research, methods, experimental results and critical reviews in robotics, intelligent automation, digital twins, AI, smart sensing and electronic noses.\n\nThe journal is open for submissions now.",
+            JOURNAL_URL . '/about/submissions']);
+    },
 ];

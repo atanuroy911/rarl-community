@@ -52,6 +52,10 @@ test IMAP server with the account `info@rarl.test` / `pw1` (its folders are empt
 
 ## Talks & slides (view-only)
 
+`assets/slide-info.js` reads the title, speaker and affiliation from the title page (the first of pages 1 to 3
+with real text) and that page becomes the thumbnail unless another is picked. The PDF's own title property is
+ignored: decks made from a template keep an old one. Add new layouts to `tests/slide-info.mjs`.
+
 Admin → Talks & slides turns PDFs into page pictures in the browser and uploads only
 those. Pages are kept in `uploads/slides/` (closed to the web) and served by `slide.php`
 against signed, expiring links. `talk.php?s=…` is the public page; `embed.php?s=…` is the

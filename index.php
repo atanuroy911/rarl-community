@@ -51,6 +51,8 @@ echo htmlHead('Join the Robotics & Automation Research Lab (RARL)', false, ['des
   <?php endif; ?>
 </section>
 
+<?php if ($journal = journalPromoHtml('feature')): ?><div class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-24 sm:pb-28"><?= $journal ?></div><?php endif; ?>
+
 <section aria-label="RARL in numbers" class="max-w-6xl mx-auto px-4 sm:px-6">
   <dl class="flex flex-wrap gap-x-14 gap-y-6 py-8 border-y border-gray-200 dark:border-gray-800">
     <?php foreach ($stats as $label => $n): ?><div class="flex flex-col-reverse"><dt class="text-sm text-gray-500"><?= $label ?></dt><dd class="font-heading font-semibold text-3xl text-gray-900 dark:text-white"><?= ex($n) ?></dd></div><?php endforeach; ?>

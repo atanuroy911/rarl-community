@@ -57,25 +57,24 @@ adminWrap(function() use ($s, $certCount, $unsentCerts, $failedMail, $noPhoto, $
     $max = max(1, max($weeks));
     $hour = (int)date('G');
 ?>
-<div class="rarl-page-head">
-  <div>
-    <h1><?= $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening') ?> 👋</h1>
-    <p><?= $todos ? count($todos) . ' thing' . (count($todos) === 1 ? '' : 's') . ' need your attention today.' : 'You are all caught up — nothing needs attention right now.' ?></p>
+<section class="ad-hello">
+  <div class="ad-hello-top">
+    <div><h1><?= $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening') ?></h1>
+      <p><?= $todos ? count($todos) . (count($todos) === 1 ? ' thing needs' : ' things need') . ' your attention.' : 'You are all caught up.' ?></p></div>
+    <div class="ad-hello-acts">
+      <a href="talks.php"><i class="fa-solid fa-file-arrow-up"></i> Add slides</a>
+      <a href="events.php#new"><i class="fa-solid fa-calendar-plus"></i> New event</a>
+      <a href="certificates.php"><i class="fa-solid fa-award"></i> Issue certificates</a>
+      <a href="compose-email.php"><i class="fa-solid fa-envelope-open-text"></i> Email members</a>
+    </div>
   </div>
-  <div class="flex flex-wrap gap-2">
-    <a href="events.php#new" class="rarl-btn"><i class="fa-solid fa-calendar-plus"></i> New event</a>
-    <a href="certificates.php" class="rarl-btn"><i class="fa-solid fa-award"></i> Issue certificates</a>
-    <a href="compose-email.php" class="rarl-btn"><i class="fa-solid fa-envelope-open-text"></i> Email members</a>
+  <div class="ad-nums">
+    <a href="members.php?tab=active"><b><?= number_format((int)$s['active']) ?></b><span>Active members</span><small><?= (int)$s['labs'] ?> research lab<?= (int)$s['labs'] === 1 ? '' : 's' ?></small></a>
+    <a href="members.php?sort=newest"><b><?= number_format((int)$s['new30']) ?></b><span>New in 30 days</span><small><?= $growth === null ? 'no earlier month to compare' : ($growth >= 0 ? 'up ' : 'down ') . abs($growth) . '% on the 30 days before' ?></small></a>
+    <a href="members.php?tab=pending"<?= $s['pending'] ? ' class="is-hot"' : '' ?>><b><?= number_format((int)$s['pending']) ?></b><span>Waiting for approval</span><small><?= $s['pending'] ? 'review now' : 'none right now' ?></small></a>
+    <a href="certificates.php"><b><?= number_format($certCount) ?></b><span>Certificates issued</span><small><?= number_format((int)$s['newsletter']) ?> newsletter reader<?= (int)$s['newsletter'] === 1 ? '' : 's' ?></small></a>
   </div>
-</div>
-
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-  <a href="members.php?tab=active" class="rarl-stat"><span class="rarl-stat-label"><i class="fa-solid fa-users text-gray-400"></i> Active members</span><span class="rarl-stat-value"><?= number_format((int)$s['active']) ?></span><span class="text-[11px] text-gray-500"><?= (int)$s['labs'] ?> research labs</span></a>
-  <a href="members.php?sort=newest" class="rarl-stat"><span class="rarl-stat-label"><i class="fa-solid fa-user-plus text-gray-400"></i> New in 30 days</span><span class="rarl-stat-value"><?= number_format((int)$s['new30']) ?></span>
-    <span class="text-[11px] <?= $growth === null ? 'text-gray-500' : ($growth >= 0 ? 'text-green-600' : 'text-red-600') ?>"><?= $growth === null ? 'no prior data' : ($growth >= 0 ? '▲ ' : '▼ ') . abs($growth) . '% vs previous 30 days' ?></span></a>
-  <a href="members.php?tab=pending" class="rarl-stat <?= $s['pending'] ? 'is-active' : '' ?>"><span class="rarl-stat-label"><i class="fa-solid fa-hourglass-half text-amber-500"></i> Pending approval</span><span class="rarl-stat-value"><?= number_format((int)$s['pending']) ?></span><span class="text-[11px] text-gray-500">oldest first in review</span></a>
-  <a href="certificates.php" class="rarl-stat"><span class="rarl-stat-label"><i class="fa-solid fa-trophy text-gray-400"></i> Certificates</span><span class="rarl-stat-value"><?= number_format($certCount) ?></span><span class="text-[11px] text-gray-500"><?= number_format((int)$s['newsletter']) ?> newsletter subscribers</span></a>
-</div>
+</section>
 
 <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-6">
   <div class="space-y-6 min-w-0">
