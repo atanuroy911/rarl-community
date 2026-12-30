@@ -161,6 +161,7 @@ if ($isMember && ($_GET['ajax'] ?? '') === 'posts') {
     exit;
 }
 
+unpinPastEventPosts();
 $annStmt = $pdo->prepare('SELECT * FROM announcements WHERE ' . liveAnnouncementsSql() . ' AND (section_id IS NULL OR section_id <=> ?) ORDER BY is_pinned DESC, created_at DESC');
 $annStmt->execute([$mySectionId]);
 $announcements = $annStmt->fetchAll();

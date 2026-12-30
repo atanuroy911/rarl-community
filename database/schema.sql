@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS `announcements` (
   `link_url` varchar(500) DEFAULT NULL,
   `link_label` varchar(80) DEFAULT NULL,
   `type` enum('general','event','opportunity','alert') NOT NULL DEFAULT 'general',
+  `event_id` int(11) DEFAULT NULL COMMENT 'announces this event: unpinned when it ends',
   `section_id` int(11) DEFAULT NULL,
   `is_pinned` tinyint(1) NOT NULL DEFAULT 0,
   `is_published` tinyint(1) NOT NULL DEFAULT 1,

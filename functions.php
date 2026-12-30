@@ -3000,8 +3000,17 @@ function announcementsHaveControls(): bool {
 function liveAnnouncementsSql(): string {
     return 'is_published = 1' . (announcementsHaveControls() ? ' AND (expires_at IS NULL OR expires_at >= CURDATE())' : '');
 }
+/** A pinned post about an event loses its pin when the event ends (or is deleted).
+ *  The link is cleared too, so an admin can pin the post again and it stays. */
+function unpinPastEventPosts(): void {
+    try {
+        db()->exec('UPDATE announcements a LEFT JOIN events e ON e.id = a.event_id SET a.is_pinned = 0, a.event_id = NULL
+                    WHERE a.is_pinned = 1 AND a.event_id IS NOT NULL AND (e.id IS NULL OR ' . eventOverSql('e') . ')');
+    } catch (Throwable $e) { /* column not added yet */ }
+}
 function rarlFeedItems(?int $sectionId, bool $isMember, int $limit = 20, string $q = ''): array {
     $pdo = db(); $items = [];
+    unpinPastEventPosts();
     $like = '%' . $q . '%';
     $try = function (callable $fn) { try { $fn(); } catch (Throwable $e) { /* source unavailable — skip */ } };
 

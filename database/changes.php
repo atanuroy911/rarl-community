@@ -47,4 +47,14 @@ return [
             "RARL is the academic supporter of a new peer-reviewed, open-access journal, published by Hovin Publishing.\n\nIt welcomes original research, methods, experimental results and critical reviews in robotics, intelligent automation, digital twins, AI, smart sensing and electronic noses.\n\nThe journal is open for submissions now.",
             JOURNAL_URL . '/about/submissions']);
     },
+
+    // Event posts are now unpinned when their event ends. Older ones are matched
+    // by title; if the event was renamed since, the date in the post decides.
+    '2026-12-30 updates: link event posts to their events' => function (PDO $pdo): void {
+        $pdo->exec("UPDATE announcements a JOIN events e ON a.title = CONCAT('New event: ', e.title) SET a.event_id = e.id WHERE a.type = 'event' AND a.event_id IS NULL");
+        foreach ($pdo->query("SELECT id, content FROM announcements WHERE type = 'event' AND is_pinned = 1 AND event_id IS NULL AND title LIKE 'New event: %'")->fetchAll() as $a)
+            if (preg_match('/^\w{3}, (\d{2} \w{3} \d{4})/', $a['content'], $m) && strtotime($m[1] . ' 23:59:59') < time())
+                $pdo->prepare('UPDATE announcements SET is_pinned = 0 WHERE id = ?')->execute([$a['id']]);
+        unpinPastEventPosts();
+    },
 ];

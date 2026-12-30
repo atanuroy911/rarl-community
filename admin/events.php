@@ -160,8 +160,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
             // announcements.content is rendered as plain escaped text elsewhere, so keep this plain too.
             $dateLine = html_entity_decode(eventWhenText($f, false), ENT_QUOTES);
             $lockNote = $f['visibility'] === 'members_only' ? ' (members-only)' : '';
-            $pdo->prepare("INSERT INTO announcements (title, content, type, is_pinned) VALUES (?,?,?,1)")
-                ->execute(['New event: ' . $f['title'], $dateLine . $lockNote . '. See details and register: ' . eventUrl(['id' => $newId] + $f), 'event']);
+            $pdo->prepare("INSERT INTO announcements (title, content, type, event_id, is_pinned) VALUES (?,?,?,?,1)")
+                ->execute(['New event: ' . $f['title'], $dateLine . $lockNote . '. See details and register: ' . eventUrl(['id' => $newId] + $f), 'event', $newId]);
             $msg = 'Event created and announced in the community feed.';
         }
         if (eventPhase($f) === 'past') $notes[] = 'Its date has already passed, so it\'s listed under Past.';
@@ -461,7 +461,7 @@ adminWrap(function() use ($events, $all, $counts, $tab, $q, $editId, $shareId, $
 
       <section id="ev-announce">
         <div class="ev-card">
-          <label class="ev-row"><span class="flex-1 min-w-0"><span class="block">Announce in the community feed</span><span class="ev-sub" id="ev-announce-help">Posts a pinned announcement so members see it right away.</span></span>
+          <label class="ev-row"><span class="flex-1 min-w-0"><span class="block">Announce in the community feed</span><span class="ev-sub" id="ev-announce-help">Posts an announcement, pinned until the event ends, so members see it right away.</span></span>
             <input type="checkbox" name="announce" value="1" checked class="ev-switch" role="switch"/></label>
         </div>
       </section>
@@ -732,7 +732,7 @@ adminWrap(function() use ($events, $all, $counts, $tab, $q, $editId, $shareId, $
     ann.disabled = v === 'unlisted';
     if (v === 'unlisted') ann.checked = false;
     document.getElementById('ev-announce').classList.toggle('opacity-60', v === 'unlisted');
-    help.textContent = v === 'unlisted' ? 'Not available for link-only events — they stay out of the feed. Share the link instead.' : (v === 'members_only' ? 'Posts a pinned announcement; only members can open the event.' : 'Posts a pinned announcement so members see it right away.');
+    help.textContent = v === 'unlisted' ? 'Not available for link-only events — they stay out of the feed. Share the link instead.' : (v === 'members_only' ? 'Posts an announcement, pinned until the event ends; only members can open the event.' : 'Posts an announcement, pinned until the event ends, so members see it right away.');
   }
   form.querySelectorAll('[name=ev_visibility]').forEach(r => r.addEventListener('change', syncVisibility));
   // Cover style only matters when a cover is being generated.

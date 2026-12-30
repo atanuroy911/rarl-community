@@ -133,6 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
 
 $settings = [];
 foreach ($pdo->query('SELECT `key`,`value` FROM settings')->fetchAll() as $r) $settings[$r['key']] = $r['value'];
+unpinPastEventPosts();
 $announcements = $pdo->query('SELECT * FROM announcements ORDER BY is_published DESC, is_pinned DESC, created_at DESC')->fetchAll();
 $posts = $pdo->query('SELECT p.*, m.full_name, m.lab_name, m.type,
         (SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count,

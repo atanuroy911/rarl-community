@@ -63,6 +63,25 @@ $pdo->exec("UPDATE talks SET blog_post_id = NULL, title = 'Lost Answer', slug = 
 $ok('blog error is reported', $error(fn() => blogShareTalks([$talk(1)])) === 'Gateway timeout');
 $ok('retry after a lost answer makes no second post', blogShareTalks([$talk(1)])['existing'] === true && count($posts()) === 3);
 
+// Posts about an event lose their pin when it ends, and only then.
+$ev = $pdo->prepare("INSERT INTO events (title, event_date, is_active) VALUES (?, ?, 0)"); $evs = [];
+foreach (['CI Pin Past' => '-3 days', 'CI Pin Next' => '+3 days'] as $title => $when) { $ev->execute([$title, date('Y-m-d', strtotime($when))]); $evs[] = (int)$pdo->lastInsertId(); }
+$post = $pdo->prepare("INSERT INTO announcements (title, content, type, is_pinned, event_id) VALUES (?, ?, 'event', 1, ?)");
+$pinned = fn(string $t) => (int)$pdo->query("SELECT is_pinned FROM announcements WHERE title = " . $pdo->quote($t))->fetchColumn();
+$post->execute(['New event: CI Pin Past', 'x', $evs[0]]); $post->execute(['New event: CI Pin Next', 'x', $evs[1]]); $post->execute(['New event: CI Pin Free', 'x', null]);
+unpinPastEventPosts();
+$ok('a finished event is unpinned', $pinned('New event: CI Pin Past') === 0);
+$ok('an upcoming event stays pinned', $pinned('New event: CI Pin Next') === 1);
+$ok('a post pinned by hand stays pinned', $pinned('New event: CI Pin Free') === 1);
+$pdo->exec("UPDATE announcements SET is_pinned = 1 WHERE title = 'New event: CI Pin Past'"); unpinPastEventPosts();
+$ok('pinning it again by hand sticks', $pinned('New event: CI Pin Past') === 1);
+// The one-off change: posts from before the link existed.
+$pdo->exec("UPDATE announcements SET event_id = NULL, is_pinned = 1 WHERE title LIKE 'New event: CI Pin%'");
+$pdo->exec("UPDATE announcements SET title = 'New event: CI Pin Renamed', content = 'Fri, 09 Oct 2020. See details' WHERE title = 'New event: CI Pin Free'");
+(require __DIR__ . '/../database/changes.php')['2026-12-30 updates: link event posts to their events']($pdo);
+$ok('older posts: past unpinned, renamed event by its date, upcoming kept', [$pinned('New event: CI Pin Past'), $pinned('New event: CI Pin Renamed'), $pinned('New event: CI Pin Next')] === [0, 0, 1]);
+$pdo->exec("DELETE FROM announcements WHERE title LIKE 'New event: CI Pin%'"); $pdo->exec("DELETE FROM events WHERE title LIKE 'CI Pin%'");
+
 // Leave the seeded data as it was.
 $pdo->exec("UPDATE talks SET title = 'CI Swarm Robotics', slug = 'ci-swarm-robotics', file_hash = NULL, blog_post_id = NULL, blog_post_url = NULL WHERE id = 1");
 $pdo->exec("DELETE FROM settings WHERE `key` = 'blog_share'"); $pdo->exec("DELETE FROM announcements WHERE title = 'CI dup notice'");
