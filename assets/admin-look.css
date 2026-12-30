@@ -77,3 +77,20 @@ dialog.rarl-amodal,.rarl-dialog,.rarl-drawer{border-radius:1.6rem}
 .ad-nums span{margin-top:.6rem;font-weight:500;font-size:.92rem}.ad-nums small{font-size:.8rem;color:#5a5068}
 .ad-nums a:hover span{text-decoration:underline;text-underline-offset:3px}.ad-nums .is-hot b{color:#b80602}
 @media(max-width:800px){.ad-hello{padding:1.6rem 1.4rem}.ad-nums{grid-template-columns:1fr 1fr}}
+
+/* Narrow screens. Grid items may shrink, so wide content scrolls inside its card */
+.rarl-admin-content .grid>*{min-width:0}
+/* Lists of rows: the buttons move under the text when there is no room beside it */
+.rarl-rows,.rarl-card:has(>.rarl-row),.divide-y:has(>.rarl-row){container-type:inline-size}
+@container (max-width:560px){
+  .rarl-row{flex-wrap:wrap;row-gap:.35rem}
+  .rarl-row>.flex-1{flex:1 1 calc(100% - 7.5rem)}
+  .rarl-row>.rarl-row-end{margin-left:auto}
+  .rarl-row .truncate{white-space:normal}
+}
+/* A soft edge where tabs or a table go on to the side */
+.more-end{mask-image:linear-gradient(to left,transparent,#000 34px)}
+dialog.rarl-amodal:focus{outline:none}
+.rarl-draft-note{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;grid-column:1/-1;padding:.65rem 1rem;border-radius:.8rem;background:#efeafb;color:#3b2f52;font-size:.875rem}
+.rarl-draft-note button{font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:2rem}
+@media(max-width:639px){.ad-weeks text{font-size:19px}}

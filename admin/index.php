@@ -87,7 +87,7 @@ adminWrap(function() use ($s, $certCount, $unsentCerts, $failedMail, $noPhoto, $
         <?php foreach ($todos as [$href, $icon, $tone, $title, $sub, $cta]): ?>
         <a href="<?= ex($href) ?>" class="flex items-center gap-4 px-5 py-3.5 hover:bg-gray-50 group">
           <span class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 <?= $tones[$tone] ?>"><i class="fa-solid <?= $icon ?>"></i></span>
-          <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-gray-900 truncate"><?= ex($title) ?></span><span class="block text-xs text-gray-500 truncate"><?= ex($sub) ?></span></span>
+          <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-gray-900"><?= ex($title) ?></span><span class="block text-xs text-gray-500"><?= ex($sub) ?></span></span>
           <span class="rarl-btn rarl-btn-sm group-hover:border-gray-400"><?= $cta ?> <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
         </a>
         <?php endforeach; ?>
@@ -99,7 +99,7 @@ adminWrap(function() use ($s, $certCount, $unsentCerts, $failedMail, $noPhoto, $
         <div><h2 class="rarl-card-title">New members per week</h2><p class="text-xs text-gray-500">Last 12 weeks · <?= array_sum($weeks) ?> total</p></div>
       </div>
       <div class="relative">
-        <svg viewBox="0 0 600 180" class="w-full h-44" role="img" aria-label="Weekly new member registrations, last 12 weeks">
+        <svg viewBox="0 0 600 180" class="ad-weeks w-full sm:h-44" role="img" aria-label="Weekly new member registrations, last 12 weeks">
           <?php foreach ([0, 0.5, 1] as $g): $y = 150 - $g * 130; ?>
           <line x1="28" x2="600" y1="<?= $y ?>" y2="<?= $y ?>" stroke="#eef0f3" stroke-width="1"/>
           <text x="22" y="<?= $y + 3 ?>" text-anchor="end" font-size="10" fill="#94a3b8"><?= round($max * $g) ?></text>

@@ -95,7 +95,7 @@ adminWrap(function () use ($rules, $enabled, $scores, $preview, $counts, $rows, 
   <?php if ($lastRun): ?><span class="text-xs text-gray-500">Last applied: <?= ex(date('d M Y, H:i', strtotime(substr($lastRun, 0, 25)))) ?></span><?php endif; ?>
 </div>
 
-<div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
   <?php foreach ([['all', 'Members', count($scores)], ['below', 'Below target', $counts['below']], ['warned', 'Reminded', $counts['warned_1'] + $counts['warned_2']], ['lapsed', 'Paused', $counts['lapsed']], ['exempt', 'Exempt', $counts['exempt']], ['next', 'Next step due', count($preview)]] as [$k, $l, $n]): ?>
   <a href="standing.php?show=<?= $k ?>" class="rarl-card p-3 hover:border-rarl-red <?= $filter === $k ? 'ring-2 ring-rarl-red/30 border-rarl-red' : '' ?>"><span class="block text-xs text-gray-500"><?= $l ?></span><span class="block text-xl font-bold text-gray-900"><?= number_format($n) ?></span></a>
   <?php endforeach; ?>

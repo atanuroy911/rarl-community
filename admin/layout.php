@@ -319,10 +319,14 @@ function htmlAdminHead(string $title): void {
     var t = e.target.closest && e.target.closest("[data-amodal]");
     if (t) { var d = document.getElementById(t.dataset.amodal); if (d) { e.preventDefault(); d.showModal(); var f = d.querySelector("[autofocus],input:not([type=hidden]):not([type=checkbox]):not([type=file]),textarea,select"); if (f) setTimeout(function(){ f.focus(); }, 30); } return; }
     if (e.target.closest && e.target.closest("[data-amodal-close]")) { e.target.closest("dialog").close(); return; }
-    if (e.target.tagName === "DIALOG" && e.target.classList.contains("rarl-amodal")) e.target.close();
+    if (e.target.tagName === "DIALOG" && e.target.classList.contains("rarl-amodal") && !e.target.querySelector("form[data-dirty]")) e.target.close();
   });
   document.addEventListener("DOMContentLoaded", function() {
-    document.querySelectorAll("dialog.rarl-amodal[data-autoopen]").forEach(function(d) { d.showModal(); });
+    document.querySelectorAll("dialog.rarl-amodal[data-autoopen]").forEach(function(d) {
+      d.showModal();
+      var f = d.querySelector(".rarl-amodal-body input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),.rarl-amodal-body textarea");
+      if (f && !matchMedia("(pointer: coarse)").matches) f.focus(); else { d.tabIndex = -1; d.focus(); }
+    });
   });
 
   // ── Drawers are modal dialogs: semantics, focus in/out, background inert ──
@@ -422,7 +426,15 @@ function htmlAdminHead(string $title): void {
 
   // ── Command palette (Ctrl/Cmd K): jump to any admin page or action ──
   (function() {
-    var dlg, input, list, items = [], active = 0;
+    var dlg, input, list, items = [], active = 0, found = [], timer, turn = 0;
+    // Members, events and slides come from the server a moment after typing stops.
+    function look() {
+      clearTimeout(timer); var q = input.value.trim(), mine = ++turn;
+      if (q.length < 2) { found = []; return; }
+      timer = setTimeout(function() {
+        fetch("search.php?q=" + encodeURIComponent(q)).then(function(r) { return r.json(); }).then(function(d) { if (mine === turn) { found = d.items; draw(); } }).catch(function() {});
+      }, 180);
+    }
     function build() {
       var links = Array.from(document.querySelectorAll("#admin-sidebar nav a")).map(function(a) {
         return {label: a.textContent.trim(), href: a.getAttribute("href"), icon: (a.querySelector("i") || {}).className || "fa-solid fa-arrow-right", group: "Go to"};
@@ -444,6 +456,7 @@ function htmlAdminHead(string $title): void {
         return true;
       });
       if (q) items.sort(function(a, b) { return (b.label.toLowerCase().indexOf(q) === 0) - (a.label.toLowerCase().indexOf(q) === 0); });
+      if (q) items = items.slice(0, 7).concat(found);
       active = Math.min(active, Math.max(0, items.length - 1));
       list.innerHTML = items.length ? "" : "<p class=\"px-4 py-6 text-sm text-gray-400 text-center\">No matches</p>";
       var lastGroup = "";
@@ -452,7 +465,8 @@ function htmlAdminHead(string $title): void {
         var a = document.createElement("a");
         a.href = it.href; a.className = "flex items-center gap-3 px-3 py-2 rounded-lg text-sm " + (i === active ? "bg-rarl-red text-white" : "text-gray-700 hover:bg-gray-100");
         a.innerHTML = "<i class=\"" + it.icon + " w-4 text-center opacity-70\"></i><span></span>";
-        a.querySelector("span").textContent = it.label;
+        a.querySelector("span").textContent = it.label; a.querySelector("span").className = "min-w-0 truncate";
+        if (it.sub) { var sub = document.createElement("small"); sub.className = "flex-1 basis-0 min-w-0 truncate text-right text-xs opacity-70"; sub.textContent = it.sub; a.appendChild(sub); }
         a.onmousemove = function() { if (active !== i) { active = i; draw(); } };
         list.appendChild(a);
       });
@@ -463,9 +477,9 @@ function htmlAdminHead(string $title): void {
         dlg = document.createElement("dialog");
         dlg.className = "rarl-dialog w-full max-w-lg";
         dlg.style.marginTop = "12vh";
-        dlg.innerHTML = "<div class=\"flex items-center gap-3 px-4 border-b border-gray-100\"><i class=\"fa-solid fa-magnifying-glass text-gray-400\"></i><input class=\"flex-1 py-4 text-sm bg-transparent focus:outline-none\" placeholder=\"Jump to a page or action…\" aria-label=\"Search\"/><span class=\"rarl-kbd text-gray-400\">Esc</span></div><div class=\"max-h-[50vh] overflow-y-auto p-2\"></div>";
+        dlg.innerHTML = "<div class=\"flex items-center gap-3 px-4 border-b border-gray-100\"><i class=\"fa-solid fa-magnifying-glass text-gray-400\"></i><input class=\"flex-1 py-4 text-sm bg-transparent focus:outline-none\" placeholder=\"Find a page, member, event or talk\" aria-label=\"Search\"/><span class=\"rarl-kbd text-gray-400\">Esc</span></div><div class=\"max-h-[50vh] overflow-y-auto p-2\"></div>";
         input = dlg.querySelector("input"); list = dlg.querySelector("div.overflow-y-auto");
-        input.addEventListener("input", function() { active = 0; draw(); });
+        input.addEventListener("input", function() { active = 0; look(); draw(); });
         input.addEventListener("keydown", function(e) {
           if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(items.length - 1, active + 1); draw(); }
           if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(0, active - 1); draw(); }
@@ -474,7 +488,7 @@ function htmlAdminHead(string $title): void {
         dlg.addEventListener("click", function(e) { if (e.target === dlg) dlg.close(); });
         document.body.appendChild(dlg);
       }
-      input.value = ""; active = 0; draw(); dlg.showModal(); input.focus();
+      input.value = ""; active = 0; found = []; turn++; draw(); dlg.showModal(); input.focus();
     };
     document.addEventListener("keydown", function(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); window.rarlPalette(); }
@@ -604,7 +618,8 @@ function adminWrap(callable $content, string $page = '', string $title = ''): vo
       <button type="button" onclick="toggleAdminSidebar()" class="w-9 h-9 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Menu">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
-      <span class="font-heading font-bold text-sm text-gray-800">RARL Admin</span>
+      <span class="flex-1 font-heading font-bold text-sm text-gray-800">RARL Admin</span>
+      <button type="button" onclick="rarlPalette()" class="w-9 h-9 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Search the admin"><i class="fa-solid fa-magnifying-glass"></i></button>
     </div>';
     echo '<div class="rarl-admin-content p-4 sm:p-7 overflow-auto">';
     // Deploys apply schema updates themselves; if one is still pending (the
@@ -618,7 +633,7 @@ function adminWrap(callable $content, string $page = '', string $title = ''): vo
     $content();
     echo '</div></main></div>';
     adminQueuePill();
-    echo '</body></html>';
+    echo '<script src="../assets/admin-ease.js?v=' . (int)@filemtime(__DIR__ . '/../assets/admin-ease.js') . '"></script></body></html>';
 }
 
 function statCard(string $label, int|string $val, string $icon, string $color, string $href = ''): void {

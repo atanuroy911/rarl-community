@@ -185,7 +185,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
 
 <?php if ($tab === 'publish'): ?>
 <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
-  <form method="POST" enctype="multipart/form-data" class="rarl-card p-6 space-y-4" data-dup="post">
+  <form method="POST" enctype="multipart/form-data" class="rarl-card p-6 space-y-4" data-dup="post" data-draft="post">
     <?= acsrfField() ?><input type="hidden" name="action" value="add_feed_post">
     <div>
       <h2 class="rarl-card-title">Post a team update</h2>

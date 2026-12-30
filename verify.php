@@ -33,10 +33,10 @@ echo htmlHead('Verify Certificate', false, ['description' => 'Check that a Robot
     <!-- Search form -->
     <form method="GET" class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 shadow-sm mb-8">
       <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">Certificate ID or Verification URL</label>
-      <div class="flex gap-3">
+      <div class="flex flex-col sm:flex-row gap-3">
         <input type="text" name="id" value="<?= ex($uuid) ?>" required
           placeholder="e.g. RARL-2025-0042 or paste UUID from QR code"
-          class="flex-1 px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red transition"/>
+          class="sm:flex-1 min-w-0 px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rarl-red/25 focus:border-rarl-red transition"/>
         <button type="submit" class="px-6 py-2.5 bg-rarl-red hover:bg-rarl-dark text-white font-semibold text-sm rounded-xl transition-colors flex-shrink-0">Verify</button>
       </div>
     </form>

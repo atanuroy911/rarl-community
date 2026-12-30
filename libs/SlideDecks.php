@@ -175,6 +175,7 @@ function talkViewerHtml(array $t, string $token, bool $embed = false): string {
     $cfg = json_encode([
         'src' => 'slide.php?d=' . (int)$t['id'] . '&t=' . rawurlencode($token), 'key' => base64_encode(talkCipherKey($token)),
         'pages' => (int)$t['page_count'], 'w' => (int)$t['page_width'], 'h' => (int)$t['page_height'],
+        'id' => (int)$t['id'],
         'unit' => $t['kind'] === 'document' ? 'Page' : 'Slide',
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     $btn = fn(string $act, string $icon, string $label) => '<button type="button" data-act="' . $act . '" aria-label="' . $label . '" title="' . $label . '"><i class="fa-solid ' . $icon . '" aria-hidden="true"></i></button>';

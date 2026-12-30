@@ -53,6 +53,9 @@ Options -Indexes
   RewriteRule ^robots\.txt$ robots.php [L]
 </IfModule>
 
+# A helpful page instead of the server's plain "Not Found"
+ErrorDocument 404 /404.php
+
 # Don't leak the Apache/PHP version in response headers
 ServerSignature Off
 

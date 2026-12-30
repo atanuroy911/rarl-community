@@ -97,9 +97,9 @@ adminWrap(function() use ($plans, $editPlan) {
       ['label'=>'Unpublish','op'=>'unpublish','class'=>'bg-amber-600 hover:bg-amber-500'],
       ['label'=>'Delete','op'=>'delete','class'=>'bg-red-600 hover:bg-red-500','confirm'=>'Delete all selected plans?'],
   ]) ?>
-  <ul class="divide-y divide-[color:var(--border)]">
+  <ul class="rarl-rows divide-y divide-[color:var(--border)]">
     <?php foreach ($plans as $p): ?>
-    <li class="px-4 sm:px-5 py-3.5 flex items-center gap-3 sm:gap-4">
+    <li class="rarl-row px-4 sm:px-5 py-3.5 flex items-center gap-3 sm:gap-4">
       <?= bulkRowCheckbox((int)$p['id']) ?>
       <span class="w-10 h-10 rounded-[var(--radius)] bg-[color:var(--muted)] flex items-center justify-center flex-shrink-0 text-[color:var(--muted-fg)]"><i class="fa-solid fa-id-badge"></i></span>
       <a href="plans.php?edit=<?= (int)$p['id'] ?>" class="flex-1 min-w-0">
@@ -109,7 +109,7 @@ adminWrap(function() use ($plans, $editPlan) {
           <?php if ($p['is_free_now']): ?><span class="rarl-badge rarl-badge-green">Free now</span><?php endif; ?></span>
         <span class="block text-xs text-[color:var(--muted-fg)] truncate mt-0.5"><?= ex($p['tagline'] ?: $p['slug']) ?><?= $p['regular_price'] !== null ? ' · later ' . number_format((float)$p['regular_price'], 0) . ' ' . ex($p['currency']) . '/' . ex($p['billing_period']) : '' ?></span>
       </a>
-      <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="toggle_pub"><input type="hidden" name="plan_id" value="<?= (int)$p['id'] ?>"><button class="rarl-icon-btn" title="<?= $p['is_published'] ? 'Unpublish' : 'Publish' ?>" data-no-loading><i class="fa-solid <?= $p['is_published'] ? 'fa-eye-slash' : 'fa-eye' ?>"></i></button></form>
+      <form method="POST" class="rarl-row-end"><?= acsrfField() ?><input type="hidden" name="action" value="toggle_pub"><input type="hidden" name="plan_id" value="<?= (int)$p['id'] ?>"><button class="rarl-icon-btn" title="<?= $p['is_published'] ? 'Unpublish' : 'Publish' ?>" data-no-loading><i class="fa-solid <?= $p['is_published'] ? 'fa-eye-slash' : 'fa-eye' ?>"></i></button></form>
       <a href="plans.php?edit=<?= (int)$p['id'] ?>" class="rarl-icon-btn" title="Edit"><i class="fa-solid fa-pen"></i></a>
       <form method="POST" data-confirm="Delete the “<?= ex($p['name']) ?>” plan?"><?= acsrfField() ?><input type="hidden" name="action" value="delete_plan"><input type="hidden" name="plan_id" value="<?= (int)$p['id'] ?>"><button class="rarl-icon-btn danger" title="Delete"><i class="fa-solid fa-trash"></i></button></form>
     </li>

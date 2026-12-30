@@ -49,7 +49,7 @@ adminWrap(function () use ($result, $recentFailed, $recentSent) {
     $smtp = SMTP_HOST !== '';
     $fromDomain = strtolower(substr((string)strrchr(MAIL_FROM_EMAIL, '@'), 1));
     $siteHost = strtolower((string)parse_url(SITE_URL, PHP_URL_HOST));
-    $row = fn($k, $v, $warn = '') => '<div class="flex flex-wrap gap-x-4 py-2.5 border-b border-gray-100 last:border-0"><dt class="w-40 text-gray-500">' . $k . '</dt><dd class="flex-1 font-medium text-gray-900 break-all">' . $v . ($warn ? '<span class="block text-xs font-normal text-amber-700 mt-0.5">' . $warn . '</span>' : '') . '</dd></div>';
+    $row = fn($k, $v, $warn = '') => '<div class="flex flex-wrap gap-x-4 py-2.5 border-b border-gray-100 last:border-0"><dt class="w-40 text-gray-500">' . $k . '</dt><dd class="flex-1 basis-56 min-w-0 font-medium text-gray-900 [overflow-wrap:anywhere]">' . $v . ($warn ? '<span class="block text-xs font-normal text-amber-700 mt-0.5">' . $warn . '</span>' : '') . '</dd></div>';
 ?>
 <h1 class="font-heading font-bold text-2xl text-gray-900">Email check</h1>
 <p class="text-gray-500 text-sm mb-6">See how this site sends email and send yourself a test. &ldquo;Sent&rdquo; in the outbox means the mail server accepted the message, not that it reached the inbox.</p>

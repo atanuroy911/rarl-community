@@ -110,7 +110,7 @@ adminWrap(function() use ($sections, $plans, $events, $result, $in) {
   </div>
 </div>
 
-<form method="POST" id="compose" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
+<form method="POST" id="compose" data-draft="compose" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-start">
   <?= acsrfField() ?>
   <div class="rarl-card p-6 space-y-5">
     <div>

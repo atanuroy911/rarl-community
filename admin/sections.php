@@ -112,7 +112,7 @@ adminWrap(function() use ($sections, $byContinent, $continents, $countries, $una
   <button type="button" class="rarl-btn rarl-btn-primary" data-new><i class="fa-solid fa-plus"></i> New chapter</button>
 </div>
 
-<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
   <div class="rarl-stat"><span class="rarl-stat-label"><i class="fa-solid fa-sitemap text-gray-400"></i> Chapters</span><span class="rarl-stat-value"><?= count($sections) ?></span><span class="text-[11px] text-gray-500">across <?= count($byContinent) ?> continents</span></div>
   <div class="rarl-stat"><span class="rarl-stat-label"><i class="fa-solid fa-users text-gray-400"></i> Members in chapters</span><span class="rarl-stat-value"><?= number_format($totalMembers) ?></span></div>
   <a href="members.php?tab=active&chapter=none" class="rarl-stat <?= $unassigned ? 'is-active' : '' ?>"><span class="rarl-stat-label"><i class="fa-solid fa-user-slash text-amber-500"></i> Unassigned members</span><span class="rarl-stat-value"><?= number_format($unassigned) ?></span><span class="text-[11px] text-gray-500"><?= $unassigned ? 'Assign by country in one click →' : 'everyone has a chapter' ?></span></a>
@@ -135,19 +135,19 @@ adminWrap(function() use ($sections, $byContinent, $continents, $countries, $una
       <div class="flex-1"><h2 class="rarl-card-title"><?= ex($continent) ?></h2><p class="text-[11px] text-gray-500"><?= count($list) ?> chapter<?= count($list) === 1 ? '' : 's' ?> · <?= $contMembers ?> active members</p></div>
       <button type="button" class="rarl-btn rarl-btn-sm" data-new data-continent="<?= ex($continent) ?>" data-scope="country"><i class="fa-solid fa-plus"></i> Country chapter</button>
     </div>
-    <div class="divide-y divide-gray-100">
+    <div class="rarl-rows divide-y divide-gray-100">
       <?php foreach ($list as $s): ?>
-      <div class="flex items-center gap-4 px-5 py-3.5 <?= $s['scope'] === 'country' ? 'sm:pl-12' : '' ?> hover:bg-gray-50/60">
+      <div class="rarl-row flex items-center gap-4 px-5 py-3.5 <?= $s['scope'] === 'country' ? 'sm:pl-12' : '' ?> hover:bg-gray-50/60">
         <?= bulkRowCheckbox((int)$s['id']) ?>
         <span class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 <?= $s['scope'] === 'continent' ? 'bg-rarl-red/10 text-rarl-red' : 'bg-gray-100 text-gray-500' ?>"><i class="fa-solid <?= $s['scope'] === 'continent' ? 'fa-globe' : 'fa-location-dot' ?>"></i></span>
         <div class="flex-1 min-w-0">
-          <p class="font-semibold text-sm text-gray-900 flex items-center gap-2"><?= ex($s['name']) ?>
+          <p class="font-semibold text-sm text-gray-900 flex flex-wrap items-center gap-x-2 gap-y-1"><?= ex($s['name']) ?>
             <?= $s['scope'] === 'country' ? '<span class="rarl-badge rarl-badge-gray">' . ex($s['country']) . '</span>' : '<span class="rarl-badge rarl-badge-red">Continental</span>' ?>
             <?= !$s['is_published'] ? '<span class="rarl-badge rarl-badge-amber"><i class="fa-solid fa-eye-slash"></i> Hidden</span>' : '' ?></p>
           <p class="text-xs mt-0.5 truncate"><?php if ($s['chair_name']): ?><span class="text-gray-500"><i class="fa-solid fa-crown text-indigo-400"></i> <?= ex($s['chair_title']) ?>:</span> <span class="text-gray-800"><?= ex($s['chair_name']) ?></span><?= $s['chair_email'] ? ' <span class="text-gray-400">· ' . ex($s['chair_email']) . '</span>' : '' ?>
             <?php else: ?><button type="button" class="text-amber-600 font-semibold hover:underline" data-edit="<?= (int)$s['id'] ?>"><i class="fa-solid fa-crown"></i> Appoint a chair</button><?php endif; ?></p>
         </div>
-        <a href="members.php?tab=active&chapter=<?= (int)$s['id'] ?>" class="text-right flex-shrink-0 hover:text-rarl-red" title="See these members">
+        <a href="members.php?tab=active&chapter=<?= (int)$s['id'] ?>" class="rarl-row-end text-right flex-shrink-0 hover:text-rarl-red" title="See these members">
           <span class="block font-heading font-black text-lg leading-none"><?= (int)$s['members'] ?></span><span class="text-[10px] text-gray-500">members</span></a>
         <div class="flex flex-shrink-0">
           <button type="button" class="rarl-icon-btn" data-edit="<?= (int)$s['id'] ?>" title="Edit"><i class="fa-solid fa-pen"></i></button>

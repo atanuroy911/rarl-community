@@ -139,11 +139,11 @@ adminWrap(function() use ($tiers, $set, $editTier) {
         <p class="rarl-empty">No tiers yet. <a class="underline font-semibold" href="partnerships.php?new=1">Create the first one</a>.</p>
         <?php endif; ?>
         <?php foreach ($tiers as $t): ?>
-        <div class="p-4 flex items-center gap-4 hover:bg-gray-50 group">
+        <div class="rarl-row p-4 flex items-center gap-4 hover:bg-gray-50 group">
           <?= bulkRowCheckbox((int)$t['id']) ?>
           <div class="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center text-lg flex-shrink-0"><?= $t['is_addon'] ? '<i class="fa-solid fa-sparkles"></i>' : ($t['category'] === 'membership' ? '<i class="fa-solid fa-graduation-cap"></i>' : '<i class="fa-solid fa-handshake"></i>') ?></div>
           <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 mb-1">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
               <span class="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded"><?= ucfirst($t['category']) ?></span>
               <?php if (!$t['is_published']): ?><span class="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Draft</span><?php endif; ?>
               <?php if ($t['fee_amount'] !== null): ?><span class="text-[10px] font-bold text-gray-500"><?= number_format($t['fee_amount'], 0) ?> <?= ex($t['fee_currency']) ?>/<?= ex($t['fee_period']) ?></span><?php endif; ?>
@@ -151,7 +151,7 @@ adminWrap(function() use ($tiers, $set, $editTier) {
             <p class="font-semibold text-sm text-gray-900"><?= ex($t['name']) ?></p>
             <p class="text-xs text-gray-500 mt-0.5 truncate"><?= ex($t['description']) ?></p>
           </div>
-          <div class="flex items-center gap-1 flex-shrink-0">
+          <div class="rarl-row-end flex items-center gap-1 flex-shrink-0">
             <a href="partnerships.php?edit=<?= $t['id'] ?>" class="rarl-icon-btn" title="Edit"><i class="fa-solid fa-pen"></i></a>
             <form method="POST" data-confirm="Delete the “<?= ex($t['name']) ?>” tier?"><?= acsrfField() ?><input type="hidden" name="action" value="delete_tier"><input type="hidden" name="tier_id" value="<?= $t['id'] ?>"><button class="rarl-icon-btn danger" title="Delete"><i class="fa-solid fa-trash"></i></button></form>
           </div>

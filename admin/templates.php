@@ -423,7 +423,7 @@ adminWrap(function() use ($templates, $edit, $usage, $FIELD_KEYS, $TYPE_LABELS, 
 <div class="flex flex-wrap items-center gap-2 mb-3">
   <?php $toMake = ($_GET['back'] ?? '') === 'make'; ?>
   <a href="<?= $toMake ? 'certificates.php' : 'templates.php' ?>" class="tpl-btn bg-white border border-gray-200"><i class="fa-solid fa-arrow-left"></i> <?= $toMake ? 'Back to making certificates' : 'Designs' ?></a>
-  <div class="min-w-0 flex-1 flex items-center gap-2">
+  <div class="min-w-0 flex-1 basis-full order-first sm:basis-0 sm:order-none flex items-center gap-2">
     <input id="tpl-name" value="<?= ex($edit['name']) ?>" class="font-heading font-black text-lg text-gray-900 bg-transparent border border-transparent hover:border-gray-300 focus:border-rarl-red focus:bg-white rounded-lg px-2 py-0.5 min-w-0 w-full max-w-md focus:outline-none" aria-label="Template name"/>
     <span data-adv class="hidden sm:inline text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full whitespace-nowrap"><?= ex($TYPE_LABELS[$edit['type']] ?? $edit['type']) ?> · <?= (float)$edit['page_width_mm'] ?>×<?= (float)$edit['page_height_mm'] ?>mm</span>
     <?php if ($edit['is_default']): ?><span class="hidden sm:inline text-[10px] font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full whitespace-nowrap"><?= $edit['type'] === 'certificate' ? 'First choice' : 'In use' ?></span><?php endif; ?>

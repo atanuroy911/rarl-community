@@ -98,7 +98,7 @@ adminWrap(function() use ($newsletters, $segCounts, $totalNL, $editing) {
       <h2 class="font-heading font-bold text-base text-gray-800 mb-5">
         <?= $editing ? '<i class="fa-solid fa-pen-to-square"></i> Edit Draft' : '<i class="fa-solid fa-pen-to-square"></i> Compose Newsletter' ?>
       </h2>
-      <form method="POST" class="space-y-4">
+      <form method="POST" class="space-y-4"<?= empty($editing['id']) ? ' data-draft="newsletter"' : '' ?>>
         <?= acsrfField() ?>
         <?php if ($editing): ?><input type="hidden" name="nl_id" value="<?= $editing['id'] ?>"><?php endif; ?>
 
@@ -119,7 +119,7 @@ adminWrap(function() use ($newsletters, $segCounts, $totalNL, $editing) {
         <?= mailboxFromSelect((int)($_POST['mailbox_id'] ?? 0)) ?>
         <div>
           <label class="block text-xs font-semibold text-gray-700 mb-1.5">Recipient Segment</label>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid sm:grid-cols-3 gap-3">
             <?php foreach (['all'=>'Everyone','individual'=>'Individuals Only','lab'=>'Labs Only'] as $val => $lbl): ?>
             <label class="flex items-center gap-2 p-3 border border-gray-200 rounded-xl cursor-pointer hover:border-rarl-red/40 transition-colors has-[:checked]:border-rarl-red has-[:checked]:bg-red-50">
               <input type="radio" name="segment" value="<?= $val ?>" <?= ($editing['segment']??'all')===$val?'checked':'' ?> class="accent-rarl-red"/>

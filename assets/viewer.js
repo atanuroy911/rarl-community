@@ -11,7 +11,7 @@
     root.removeAttribute('data-viewer');
     var $ = function (s) { return root.querySelector(s); };
     var stage = $('.sv-stage'), pages = $('.sv-pages'), msg = $('.sv-msg'), grid = $('.sv-grid'), seek = $('.sv-seek'), count = $('.sv-count');
-    var scroll = cfg.h > cfg.w, cur = 0, cache = new Map(), wanted = 0;
+    var scroll = cfg.h > cfg.w, cur = 0, cache = new Map(), wanted = 0, note;
     root.classList.toggle('sv-scroll', scroll);
 
     // One page as an ImageBitmap; a failed request is retried once, then reported.
@@ -46,7 +46,23 @@
       return cache.get(n);
     }
 
+    // Where this reader stopped, kept in their own browser only.
+    var PLACE = 'rarl-reading';
+    function places() { try { return JSON.parse(localStorage.getItem(PLACE)) || {}; } catch (e) { return {}; } }
+    function keep(n) {
+      if (!cfg.id) return;
+      try {
+        var all = places(), ids;
+        if (n > 1 && n < cfg.pages) all[cfg.id] = [n, Date.now()]; else delete all[cfg.id];
+        ids = Object.keys(all).sort(function (a, b) { return all[b][1] - all[a][1]; });
+        ids.slice(60).forEach(function (k) { delete all[k]; });
+        localStorage.setItem(PLACE, JSON.stringify(all));
+      } catch (e) {}
+    }
+    var saved = places()[cfg.id], from = saved && saved[0] > 1 && saved[0] < cfg.pages ? saved[0] : 1;
+
     function mark(n) {
+      if (cur) { keep(n); if (note) note.remove(); }
       cur = n; seek.value = n; seek.style.setProperty('--at', (cfg.pages > 1 ? (n - 1) / (cfg.pages - 1) * 100 : 100) + '%');
       seek.setAttribute('aria-valuetext', cfg.unit + ' ' + n + ' of ' + cfg.pages);
       count.textContent = n + ' / ' + cfg.pages;
@@ -90,9 +106,19 @@
         if (at !== cur) mark(at);
       }, {passive: true});
       mark(1);
+      if (from > 1) requestAnimationFrame(function () { show(from); carryOn(); });
     } else {
       single = document.createElement('canvas'); single.setAttribute('role', 'img'); single.width = cfg.w; single.height = cfg.h; pages.appendChild(single);
-      show(1);
+      show(from);
+      if (from > 1) carryOn();
+    }
+    function carryOn() {
+      note = document.createElement('div'); note.className = 'sv-note';
+      note.innerHTML = '<span></span><button type="button">Start again</button>';
+      note.firstChild.textContent = 'You were on ' + cfg.unit.toLowerCase() + ' ' + from;
+      note.lastChild.onclick = function () { show(1); keep(1); note.remove(); root.focus({preventScroll: true}); };
+      stage.appendChild(note);
+      setTimeout(function () { note.remove(); }, 9000);
     }
 
     // ── Overview ──

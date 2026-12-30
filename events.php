@@ -450,7 +450,7 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
 <dialog class="rarl-modal" id="event-<?= $id ?>" aria-labelledby="event-<?= $id ?>-title">
   <div class="rarl-modal-panel" style="--modal-w:42rem">
     <button type="button" class="rarl-modal-close" data-modal-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
-    <div class="relative aspect-[21/9] bg-gray-100 dark:bg-gray-800 sm:rounded-t-[1.5rem] overflow-hidden">
+    <div class="relative w-full aspect-[21/9] max-h-[38vh] bg-gray-100 dark:bg-gray-800 sm:rounded-t-[1.5rem] overflow-hidden">
       <?php if ($cover): ?><img src="<?= ex($cover) ?>" alt="" class="absolute inset-0 w-full h-full object-cover"/>
       <?php else: ?><i class="fa-solid <?= $icon ?> absolute inset-0 m-auto w-fit h-fit text-6xl text-rarl-red/50"></i><?php endif; ?>
     </div>

@@ -660,6 +660,7 @@ function rarlA11yCss(): string {
     @media (pointer: coarse) {
       .rarl-icon-btn, button.w-8.h-8, a.w-8.h-8, button.w-7.h-7, a.w-7.h-7 { min-width:44px; min-height:44px; }
       .rarl-btn-sm { height:2.5rem; }
+      input[type=checkbox]:not([role=switch], .rarl-switch, .sr-only), input[type=radio]:not(.sr-only) { width:1.3rem; height:1.3rem; flex-shrink:0; }
     }
     @media (prefers-contrast: more) {
       .rarl-card, .rarl-stat, .rarl-input, .rarl-btn, .border-gray-100, .border-gray-200 { border-color:#475569 !important; }
@@ -1953,7 +1954,7 @@ function renderTemplateHtml(array $template, array $data): string {
     $bgUrl = SITE_URL . '/uploads/templates/' . rawurlencode($template['background_path']);
     $w = (float)$template['page_width_mm']; $h = (float)$template['page_height_mm'];
     $config = json_decode($template['config'] ?? '[]', true) ?: [];
-    $cssFonts = ['Helvetica' => 'Helvetica,Arial,sans-serif', 'Times' => '"Times New Roman",Times,serif', 'Courier' => '"Courier New",Courier,monospace',
+    $cssFonts = ['Helvetica' => 'Helvetica,Arial,sans-serif', 'Times' => "'Times New Roman',Times,serif", 'Courier' => "'Courier New',Courier,monospace",   // single quotes: these go inside style="…"
                  'Montserrat' => 'RarlMontserrat,Montserrat,sans-serif', 'Playfair' => 'RarlPlayfair,Georgia,serif', 'GreatVibes' => 'RarlScript,cursive'];
     // 1mm expressed in container-width units, so sizes match the PDF at any width.
     $mm = 100 / $w;
@@ -2839,8 +2840,8 @@ function publicNav(string $active = ''): string {
         $on  = $key === $active;
         $cur = $on ? ' aria-current="page"' : '';
         // Membership is one click away in the Me menu on larger screens.
-        if ($key !== 'membership') $nav .= '<a href="' . $href . '"' . $cur . ' class="inline-flex items-center h-10 px-3 lg:px-4 rounded-full text-[15px] font-medium ' . ($on ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white') . '">' . $label . '</a>';
-        if ($inTabBar) $tabBar .= '<a href="' . $href . '"' . $cur . ' class="flex-1 flex flex-col items-center justify-center gap-1 py-2.5 ' . ($on ? 'text-gray-900 dark:text-white font-semibold' : 'text-gray-500 dark:text-gray-400') . '"><i class="fa-solid ' . $icon . ' text-lg leading-none' . ($on ? ' text-rarl-red' : '') . '"></i><span class="text-[11px] leading-none">' . $label . '</span></a>';
+        if ($key !== 'membership') $nav .= '<a href="' . $href . '"' . $cur . ' class="inline-flex items-center h-10 px-2.5 lg:px-4 rounded-full text-[15px] whitespace-nowrap font-medium ' . ($on ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white') . '">' . $label . '</a>';
+        if ($inTabBar) $tabBar .= '<a href="' . $href . '"' . $cur . ' class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 ' . ($on ? 'text-gray-900 dark:text-white font-semibold' : 'text-gray-500 dark:text-gray-400') . '"><i class="fa-solid ' . $icon . ' text-lg leading-none' . ($on ? ' text-rarl-red' : '') . '"></i><span class="text-[11px] leading-none">' . ($key === 'membership' ? 'Me' : $label) . '</span></a>';
         $mobileNav .= '<a href="' . $href . '"' . $cur . ' class="block px-5 py-3 text-lg ' . ($on ? 'text-rarl-red font-semibold' : 'text-gray-800 dark:text-gray-200') . '">' . $label . '</a>';
     }
 
@@ -2858,7 +2859,7 @@ function publicNav(string $active = ''): string {
         $right = <<<HTML
 <div class="relative ms-1">
   <button type="button" id="me-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="me-menu" aria-label="Your account" class="flex items-center justify-center w-11 h-11 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800">{$avatarS}</button>
-  <div id="me-menu" role="menu" hidden class="absolute end-0 top-[calc(100%+6px)] w-72 max-h-[80vh] overflow-y-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl z-50 py-2">
+  <div id="me-menu" role="menu" hidden class="absolute end-0 top-[calc(100%+6px)] w-72 max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-y-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl z-50 py-2">
     <a href="profile.php" role="menuitem" class="block px-5 pt-2 pb-3 hover:bg-gray-50 dark:hover:bg-gray-800"><span class="block font-semibold text-gray-900 dark:text-white truncate">{$myName}</span><span class="block text-sm text-gray-500">{$code}{$status}</span></a>
     <div class="border-t border-gray-100 dark:border-gray-800 py-2">
       <a href="membership.php" role="menuitem" class="{$menuItem}">Membership &amp; ID card</a>
@@ -2878,7 +2879,7 @@ HTML;
         $mobileExtra = '';
     } else {
         $right = '<div class="flex items-center gap-1 ps-1">
-            <a href="login.php" class="hidden sm:inline-flex items-center h-10 px-4 text-[15px] font-medium text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white">Sign in</a>
+            <a href="login.php" class="hidden sm:inline-flex items-center h-10 px-2.5 lg:px-4 whitespace-nowrap text-[15px] font-medium text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white">Sign in</a>
             <a href="register.php" class="inline-flex items-center h-10 whitespace-nowrap px-5 text-[15px] font-semibold text-white bg-rarl-red hover:bg-rarl-dark rounded-full">Join</a>
           </div>';
         $mobileExtra = '<div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-800"><a href="login.php" class="block px-5 py-3 text-lg text-gray-800 dark:text-gray-200">Sign in</a></div>';
@@ -2904,8 +2905,8 @@ HTML;
       <img src="{$mark}" alt="" class="w-8 h-8 rounded-lg object-contain"/>
       <span class="font-heading font-semibold text-gray-900 dark:text-white notranslate" translate="no">RARL</span>
     </a>
-    <nav class="hidden md:flex items-center gap-0.5" aria-label="Primary">{$nav}</nav>
-    <div class="flex items-center md:ms-3">
+    <nav class="hidden md:flex items-center gap-0.5 min-w-0 overflow-x-auto [scrollbar-width:none]" aria-label="Primary">{$nav}</nav>
+    <div class="flex items-center flex-shrink-0 md:ms-1 lg:ms-3">
       {$langMenu}
       {$right}
       <button type="button" id="mobile-nav-btn" aria-expanded="false" aria-controls="mobile-nav-panel" class="{$burgerCls} w-11 h-11 -me-2 flex items-center justify-center rounded-full text-gray-700 dark:text-gray-200" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
@@ -3084,7 +3085,7 @@ function renderFeedItem(array $it): string {
     switch ($it['kind']) {
         case 'announcement':
             $label = ['event' => 'Event announcement', 'opportunity' => 'Opportunity', 'alert' => 'Important notice'][$r['type']] ?? 'Announcement';
-            $cta = !empty($r['link_url']) ? '<a href="' . $h($r['link_url']) . '" target="_blank" rel="noopener" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full bg-rarl-red hover:bg-rarl-dark text-white text-sm font-semibold">' . $h($r['link_label'] ?: 'Learn more') . ' <i class="fa-solid fa-arrow-right text-xs"></i></a>' : '';
+            $cta = !empty($r['link_url']) ? '<a href="' . $h($r['link_url']) . '" target="_blank" rel="noopener" class="flex w-fit items-center gap-2 mt-4 px-4 py-2 rounded-full bg-rarl-red hover:bg-rarl-dark text-white text-sm font-semibold">' . $h($r['link_label'] ?: 'Learn more') . ' <i class="fa-solid fa-arrow-right text-xs"></i></a>' : '';
             // An update that links to slides shows their covers.
             $talks = talksFromLink($r['link_url'] ?? null);
             $slides = $talks ? '<div class="mt-4 grid gap-4 ' . (count($talks) > 1 ? 'grid-cols-2 sm:grid-cols-3' : '') . '">' . implode('', array_map('talkCardHtml', $talks)) . '</div>' : '';

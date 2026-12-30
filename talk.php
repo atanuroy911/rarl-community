@@ -44,9 +44,9 @@ $url = talkUrl($t);
 
   <div class="mt-3">
     <?php if ($locked): ?>
-    <div class="relative rounded-2xl overflow-hidden bg-gray-900" style="aspect-ratio:16/9">
-      <img src="<?= ex(talkCoverUrl($t)) ?>" alt="" draggable="false" class="w-full h-full object-cover opacity-25 blur-md scale-105"/>
-      <div class="absolute inset-0 flex flex-col items-center justify-center text-center text-white p-6">
+    <div class="relative rounded-2xl overflow-hidden bg-gray-900 grid sm:aspect-video">
+      <img src="<?= ex(talkCoverUrl($t)) ?>" alt="" draggable="false" class="absolute inset-0 w-full h-full object-cover opacity-25 blur-md scale-105"/>
+      <div class="relative flex flex-col items-center justify-center text-center text-white px-6 py-10">
         <p class="font-heading text-xl">These slides are for RARL members</p>
         <p class="text-sm text-white/80 mt-2 max-w-sm"><?= $signedIn ? 'They open as soon as your membership is active.' : 'Membership is free. Join, or sign in if you already have an account.' ?></p>
         <?php if ($signedIn): ?><a href="membership.php" class="mt-5 rarl-cta">See my membership</a>

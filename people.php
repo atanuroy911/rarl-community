@@ -67,7 +67,7 @@ echo htmlHead('Our People', false, ['description' => 'Meet the leadership and re
       <h2 class="font-heading font-black text-2xl md:text-3xl text-gray-900 dark:text-white mt-1">Chapter leaders</h2>
       <p class="text-gray-500 dark:text-gray-400 text-sm mt-2">RARL's regional chapters and the people who lead them.</p>
     </div>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
       <?php foreach ($byRegion as $region => $list): ?>
       <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-5">
         <h3 class="font-heading font-bold text-sm text-rarl-red uppercase tracking-wider mb-3"><?= ex($region) ?></h3>

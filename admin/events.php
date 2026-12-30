@@ -530,6 +530,7 @@ adminWrap(function() use ($events, $all, $counts, $tab, $q, $editId, $shareId, $
   .ev-card>*+*::before{content:"";position:absolute;top:0;left:1rem;right:0;border-top:.5px solid rgba(60,60,67,.18)}
   .ev-card>*+*{position:relative}
   .ev-card-solo>*+*::before{display:none}
+  #ev-cover-empty:not(.hidden)~span{display:none}
   .ev-row.text-red-600,.ev-row .text-red-600{color:#dc2626}
   a.ev-row:hover,button.ev-row:hover{background:#f7f7f9}
   .ev-sub{display:block;font-size:.8125rem;color:var(--muted-fg);line-height:1.35;margin-top:.1rem}

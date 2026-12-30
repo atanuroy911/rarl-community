@@ -130,4 +130,8 @@ unset($_SESSION['flash']);
   </div>
   <p class="text-center mt-5"><a href="../index.php" class="text-white/50 hover:text-white text-xs">← Public site</a></p>
 </main>
+<script>
+  // Signed out while sending something: the draft wasn't sent, so keep it (assets/admin-ease.js).
+  try { Object.keys(localStorage).filter(k => k.startsWith('rarl-admin-draft-')).forEach(k => { const d = JSON.parse(localStorage[k]); if (d.sent) { d.sent = 0; localStorage[k] = JSON.stringify(d); } }); } catch (e) {}
+</script>
 </body></html>

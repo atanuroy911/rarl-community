@@ -8,6 +8,9 @@
 .sv-msg { position:absolute; inset:0; margin:0; display:grid; place-items:center; text-align:center; padding:1.5rem; color:var(--sv-dim); pointer-events:none; }
 .sv-msg:empty { display:none; }
 
+.sv-note { position:absolute; z-index:2; left:50%; bottom:.75rem; transform:translateX(-50%); display:flex; align-items:center; gap:.25rem; padding-left:1rem; border-radius:999px; background:rgba(35,33,31,.92); white-space:nowrap; font-size:13px; }
+.sv .sv-note button { padding:0 1rem; font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+
 /* Slides: one at a time, fitted to the stage */
 .sv:not(.sv-scroll) .sv-stage { aspect-ratio:var(--ratio); max-height:78vh; }
 .sv:not(.sv-scroll) .sv-pages { position:absolute; inset:0; }
@@ -26,6 +29,7 @@
 .sv-prev { left:.75rem; } .sv-next { right:.75rem; }
 @media (hover:hover) { .sv-side { opacity:0; transition:opacity .15s ease; } .sv-stage:hover .sv-side, .sv:focus-within .sv-side { opacity:1; } .sv-tools button:hover, .sv-tools a:hover { background:rgba(255,255,255,.1); } }
 /* On phones people swipe, and the arrows would cover the slide */
+@media (pointer:coarse) { .sv-seek { height:36px; } }
 @media (hover:none) { .sv-side { display:none !important; } }
 
 .sv-bar { flex:0 0 auto; padding:0 .75rem .25rem; background:var(--sv-bg); position:relative; z-index:2; }

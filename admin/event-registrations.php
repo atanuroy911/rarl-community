@@ -170,7 +170,7 @@ adminWrap(function() use ($event, $rows, $all, $counts, $tab, $isPast, $eventId,
 <?php if ($isPast && $counts['registered']): ?>
 <div class="rarl-card p-4 mb-5 flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50/60">
   <i class="fa-solid fa-flag-checkered text-amber-600"></i>
-  <p class="text-sm text-amber-900 flex-1">This event is over and <strong><?= $counts['registered'] ?></strong> people were never checked in. Mark the ones who came, then close out the rest.</p>
+  <p class="text-sm text-amber-900 flex-1 basis-56">This event is over and <strong><?= $counts['registered'] ?></strong> people were never checked in. Mark the ones who came, then close out the rest.</p>
   <form method="POST" data-confirm="Mark all <?= $counts['registered'] ?> remaining registrations as no-show?" data-confirm-ok="Close out"><?= acsrfField() ?><input type="hidden" name="action" value="close_out"><input type="hidden" name="event_id" value="<?= $eventId ?>">
     <button class="rarl-btn rarl-btn-sm">Mark the rest as no-show</button></form>
 </div>

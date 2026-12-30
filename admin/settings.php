@@ -91,7 +91,7 @@ adminWrap(function() use ($set) {
   <p class="text-gray-500 text-sm mb-7">Manage core platform configuration</p>
 
   <!-- Reseed Defaults -->
-  <div class="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm mb-5 flex items-center justify-between gap-4">
+  <div class="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
     <div class="flex items-start gap-3">
       <div class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-lg bg-gray-100 text-gray-500"><i class="fa-solid fa-rotate"></i></div>
       <div>
@@ -105,7 +105,7 @@ adminWrap(function() use ($set) {
     </form>
   </div>
 
-  <form method="POST" enctype="multipart/form-data" class="space-y-5">
+  <form method="POST" enctype="multipart/form-data" class="space-y-5" data-guard>
     <?= acsrfField() ?>
 
     <!-- Certificate Generation -->

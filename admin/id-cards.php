@@ -85,7 +85,7 @@ adminWrap(function () use ($stats, $templates, $sample, $list, $filter) {
   </div>
 </div>
 
-<div class="grid sm:grid-cols-5 gap-3 mb-5">
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
   <?php foreach ([['cards', 'Cards issued', $stats['cards']], ['issue', 'Ready to issue', $stats['issue']], ['nophoto', 'Waiting for a photo', $stats['nophoto']], ['renew', 'Expired or due in ' . IDCARD_SOON_DAYS . ' days', $stats['renew']], ['', 'Active members', $stats['active']]] as [$k, $l, $n]): ?>
   <?php if ($k): ?><a href="id-cards.php?show=<?= $k ?>" class="rarl-card p-4 hover:border-rarl-red <?= $filter === $k ? 'ring-2 ring-rarl-red/30 border-rarl-red' : '' ?>"><?php else: ?><div class="rarl-card p-4"><?php endif; ?>
     <span class="block text-xs text-gray-500"><?= $l ?></span><span class="block text-2xl font-bold text-gray-900"><?= number_format($n) ?></span>

@@ -75,7 +75,7 @@ adminWrap(function () use ($templates, $default, $stats, $sample, $real, $recent
   <a href="certificates.php?view=history&status=membership" class="rarl-btn"><i class="fa-solid fa-list"></i> View all</a>
 </div>
 
-<div class="grid sm:grid-cols-4 gap-3 mb-5">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
   <?php foreach ([['Active members', $stats['active'], 'text-gray-900'], ['Certificates issued', $stats['issued'], 'text-green-700'], ['Members without one', $stats['missing'], $stats['missing'] ? 'text-amber-700' : 'text-gray-900'], ['Using an old design', $stats['outdated'], $stats['outdated'] ? 'text-blue-700' : 'text-gray-900']] as [$l, $v, $tone]): ?>
   <div class="rarl-card p-4"><p class="text-xs text-gray-500"><?= $l ?></p><p class="text-2xl font-bold <?= $tone ?>" data-stat="<?= ex($l) ?>"><?= number_format($v) ?></p></div>
   <?php endforeach; ?>
