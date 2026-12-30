@@ -16,6 +16,15 @@ for _ in $(seq 1 30); do curl -s -o /dev/null "$BASE/index.php" && break; sleep 
 
 FAILED=0
 fail() { echo "  FAIL $1"; FAILED=1; }
+# has <text> <curl args…>: does the response contain the text? Saved to a file first: with
+# pipefail, `curl | grep -q` reports failure when grep finds a match before curl is done.
+# Returns 0 yes, 1 no; a request that fails is reported, never read as "not there".
+has() {
+  local text="$1" c; shift
+  c=$(curl -s -o "$WORK/has.html" -w '%{http_code}' "$@")
+  [ "$c" = 200 ] || { fail "request for ${*: -1} returned HTTP $c"; return 1; }
+  grep -qF -- "$text" "$WORK/has.html"
+}
 
 check() { # check <label> <jar> <path>
   local label="$1" jar="$2" path="$3" out="$WORK/page.html" code
@@ -96,7 +105,7 @@ URL=$(post_guest "$WORK/g-mo.html" -d event_id=3 --data-urlencode "g_name=Di Gue
 case "$URL" in *"guest="*) fail "a guest registered for a members-only event";; esac
 check admin "$A" "admin/event-registrations.php?event=1"
 grep -q 'Ada Updated' "$WORK/page.html" || fail "guest is missing from the admin attendee list"
-curl -s -b "$A" "$BASE/admin/event-registrations.php?event=1&export=csv" | grep -q 'Swarm robotics' || fail "attendee CSV is missing the guest's research interest"
+has 'Swarm robotics' -b "$A" "$BASE/admin/event-registrations.php?event=1&export=csv" || fail "attendee CSV is missing the guest's research interest"
 check admin "$A" "admin/events.php"
 
 echo "View-only talks (seeded by tests/ci-db.php)"
@@ -120,9 +129,9 @@ want "page past the end" 404 "$(code -H 'X-RARL-Viewer: 1' "$BASE/$SRC&p=3")"
 want "hidden talk" 404 "$(code "$BASE/talk.php?s=ci-hidden-talk")"
 want "hidden talk's cover" 404 "$(code "$BASE/slide.php?cover=ci-hidden-talk")"
 want "public cover" 200 "$(code "$BASE/slide.php?cover=ci-swarm-robotics")"
-curl -s "$BASE/talk.php?s=ci-members-talk" | grep -q "data-viewer=" && fail "a visitor got the viewer of a members-only talk"
-curl -s -b "$M" "$BASE/talk.php?s=ci-members-talk" | grep -q "data-viewer=" || fail "a member cannot open a members-only talk"
-curl -s "$BASE/resources.php?view=talks" | grep -q "CI Hidden Talk" && fail "a hidden talk is listed"
+has 'data-viewer=' "$BASE/talk.php?s=ci-members-talk" && fail "a visitor got the viewer of a members-only talk"
+has 'data-viewer=' -b "$M" "$BASE/talk.php?s=ci-members-talk" || fail "a member cannot open a members-only talk"
+has 'CI Hidden Talk' "$BASE/resources.php?view=talks" && fail "a hidden talk is listed"
 
 if grep -qE 'PHP (Fatal|Parse)' "$WORK/server.log"; then fail "server log has PHP errors:"; grep -E 'PHP (Fatal|Parse)' "$WORK/server.log" | head -5; fi
 [ "$FAILED" = 0 ] && echo "All smoke checks passed." || { echo "Smoke checks FAILED."; exit 1; }
