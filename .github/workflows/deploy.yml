@@ -60,6 +60,9 @@ jobs:
       - name: Database builds from schema.sql and re-syncs cleanly
         run: php tests/ci-db.php
 
+      - name: Build the page styles
+        run: bash tools/build-css.sh
+
       - name: Smoke test every page (PHP errors and inline scripts)
         run: |
           export ADMIN_PASSWORD_HASH="$(php -r 'echo password_hash("ci-admin", PASSWORD_DEFAULT);')"
@@ -76,6 +79,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Build the page styles
+        run: bash tools/build-css.sh
+
       - name: Build deploy.zip
         run: |
           mkdir -p /tmp/deploy-stage
@@ -83,6 +93,7 @@ jobs:
             -x ".git/*" ".git*" \
             -x ".github/*" ".github/**" \
             -x "tests/*" "tests/**" \
+            -x "tools/*" "tools/**" \
             -x "node_modules/*" "node_modules/**" \
             -x "libs/phpqrcode/cache/*" "libs/phpqrcode/cache/**" \
             -x "uploads/avatars/*" "uploads/avatars/**" \

@@ -2,18 +2,18 @@
  * RARL Community — service worker.
  * - Pages: network first (always fresh, works signed in), falling back to the
  *   last copy of that page, then to offline.html.
- * - Static files (icons, images, CSS/JS, fonts, Font Awesome, Tailwind):
+ * - Static files (icons, images, CSS/JS, fonts, Font Awesome):
  *   served from cache and refreshed in the background.
  * - Never touches /admin/, form posts, sign-in/out, downloads of personal
  *   documents, or Google Translate.
  * Bump VERSION to roll out changes; old caches are deleted on activate.
  */
-const VERSION = 'rarl-v5';
+const VERSION = 'rarl-v6';
 const STATIC = VERSION + '-static';
 const PAGES = VERSION + '-pages';
 const PRECACHE = ['offline.html', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/rarl-mark.svg', 'manifest.webmanifest'];
 const NEVER = /\/admin\/|\/(login|logout|impersonate|deploy-extract|download-cert|roster-pdf|slide|embed|talk|unsubscribe)\.php|translate\.google|translate\.googleapis|[?&]ics=/;
-const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.tailwindcss.com', 'cdn.jsdelivr.net', 'unpkg.com'];
+const STATIC_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com'];
 
 self.addEventListener('install', (e) => {
   // Precache is best-effort: an unavailable cache (private mode) must not block install.

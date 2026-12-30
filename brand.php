@@ -42,10 +42,6 @@ function brandTailwindColors(): array {
         'rarl-mid'      => BRAND_INK_SOFT,
     ];
 }
-function brandTailwindConfigJson(): string {
-    return json_encode(brandTailwindColors(), JSON_UNESCAPED_SLASHES);
-}
-
 // FPDF (used for certificates) takes 0-255 RGB triples, not hex — bridge from the
 // single brand hex source instead of re-hardcoding RGB triples separately.
 function brandRgb(string $hex): array {

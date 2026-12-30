@@ -24,3 +24,6 @@ uploads/slides/
 .DS_Store
 Thumbs.db
 *.log
+
+# Built on every deploy (tools/build-css.sh)
+assets/css/

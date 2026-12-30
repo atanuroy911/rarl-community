@@ -95,3 +95,4 @@ if (PHP_SAPI !== 'cli' && env('APP_DEBUG', '0') !== '1') {
 }
 
 require_once __DIR__ . '/brand.php';
+require_once __DIR__ . '/styles.php';

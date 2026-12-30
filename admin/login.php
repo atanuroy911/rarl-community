@@ -65,8 +65,6 @@ unset($_SESSION['flash']);
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
 <title>Admin sign in — RARL</title><meta name="robots" content="noindex,nofollow"/>
 <link rel="icon" href="../favicon.ico?v=2" sizes="48x48"/><link rel="icon" href="../assets/rarl-mark.svg?v=2" type="image/svg+xml"/><link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png?v=2"/>
-<script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config={theme:{extend:{colors:<?= brandTailwindConfigJson() ?>,fontFamily:{heading:["<?= BRAND_FONT_HEADING ?>","<?= BRAND_FONT_SANS ?>","system-ui","sans-serif"]}}}}</script>
 <link href="<?= BRAND_FONT_GOOGLE_URL ?>" rel="stylesheet"/>
 <link href="<?= FONTAWESOME_CDN_URL ?>" rel="stylesheet"/>
 <style>
@@ -79,6 +77,7 @@ unset($_SESSION['flash']);
   .inp:focus{outline:none;border-color:#CC0703;box-shadow:0 0 0 4px rgba(204,7,3,.14)}
   .code{letter-spacing:.5em;text-align:center;font:600 1.5rem ui-monospace,monospace}
 </style>
+<?= stylesHeadHtml(true, '../') ?>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4">
 <div class="aurora" aria-hidden="true"></div>

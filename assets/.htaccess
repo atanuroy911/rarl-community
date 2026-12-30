@@ -1,0 +1,5 @@
+# Logos, fonts, scripts and styles: browsers may keep them for a week.
+# Scripts and styles carry ?v=<time>, so a new version is fetched at once.
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=604800"
+</IfModule>

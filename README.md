@@ -21,6 +21,13 @@ pipeline, first-run database setup, and admin security.
 3. Log into `/admin/` — if the database is empty, you'll land on a first-run setup screen
    that creates all tables and seeds defaults with one click.
 
+## Page styles
+
+Tailwind, with the settings in `styles.php`. Every deploy runs `tools/build-css.sh`, which writes
+`assets/css/site.css` and `admin.css` (not in git). Without those files pages use Tailwind's
+in-browser build, so a development copy needs no build step. Write class names out in full in
+the code; names put together from pieces need an entry in `safelist`.
+
 ## Duplicate warnings
 
 `libs/DuplicateCheck.php` compares a new event, announcement, team update, talk, video or

@@ -38,7 +38,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
         . "object-src 'none'; "
         . "frame-ancestors 'self'; "
         . "form-action 'self'; "
-        . "img-src 'self' data: https:; "
+        . "img-src 'self' data: blob: https:; "
         . "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
         . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://translate.google.com https://translate.googleapis.com https://translate-pa.googleapis.com https://www.gstatic.com; "
         . "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://translate.google.com https://translate.googleapis.com https://translate-pa.googleapis.com https://www.gstatic.com; "
@@ -875,7 +875,7 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     $fullTitle  = htmlspecialchars($title) . ' — ' . SITE_NAME;
     $plain      = html_entity_decode($title, ENT_QUOTES);
     $seo        = seoHeadHtml($plain . (str_contains($plain, 'RARL') ? '' : ' — RARL'), $meta);
-    $colorsJson = brandTailwindConfigJson();
+    $styles     = stylesHeadHtml();
     $fontUrl    = BRAND_FONT_GOOGLE_URL;
     $faUrl      = FONTAWESOME_CDN_URL;
     $sizeCss    = rarlFontSizeCss() . rarlA11yCss() . rarlAppleCss();
@@ -937,28 +937,8 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     });
   </script>
   {$langJs}
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: {
-        colors: Object.assign({
-          // Warm neutrals: softer than blue-grey on white, and one family for the whole site.
-          gray: {50:'#faf9f7',100:'#f3f1ed',200:'#e8e5df',300:'#d4d0c8',400:'#a19c93',500:'#6b665e',600:'#544f48',700:'#3e3a35',800:'#2e2b28',900:'#211f1d',950:'#191716'}
-        }, {$colorsJson}),
-        fontWeight: {bold:'600', extrabold:'600', black:'600'},
-        fontFamily: {
-          sans:    ['Inter','system-ui','sans-serif'],
-          heading: ['Sora','Inter','system-ui','sans-serif'],
-        },
-        boxShadow: {
-          card:    'none',
-          'card-hover': '0 6px 20px -8px rgba(40,30,20,.14)',
-          sm: 'none', md: '0 4px 16px -8px rgba(40,30,20,.14)', lg: '0 8px 24px -12px rgba(40,30,20,.16)', xl: '0 12px 32px -14px rgba(40,30,20,.2)',
-        }
-      }}
-    }
-  </script>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="{$fontUrl}" rel="stylesheet"/>
   <link href="{$faUrl}" rel="stylesheet"/>
@@ -1082,6 +1062,7 @@ function htmlHead(string $title, bool $isAdmin = false, array $meta = []): strin
     document.addEventListener('DOMContentLoaded', rarlOpenFromHash);
     window.addEventListener('hashchange', rarlOpenFromHash);
   </script>
+  {$styles}
 </head>
 <body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 min-h-screen">
 HTML;
