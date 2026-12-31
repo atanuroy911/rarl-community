@@ -8,7 +8,7 @@ if (!membershipEnabled()) renderMembershipPausedPageAndExit('Community');
 
 $pdo = db();
 
-// ── POST handling (create_post / create_comment / toggle_like) ──
+// ── POST handling (create_post / create_comment) ──
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrfCheck() && !empty($_SESSION['member_id'])) {
     $memberId = (int)$_SESSION['member_id'];
     $action   = $_POST['action'] ?? '';
@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrfCheck() && !empty($_SESSION['me
     $me = $stmt->fetch();
 
     // Member post creation is paused for now — admins post via admin/community.php
-    // ("Robotics & Automation Research Lab (RARL) Team"), members can still comment/like below. Deliberately
+    // ("Robotics & Automation Research Lab (RARL) Team"), members can still comment below. Deliberately
     // no create_post handler here anymore so a direct POST can't slip through
     // even if old composer markup somehow got submitted.
 
@@ -104,21 +104,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrfCheck() && !empty($_SESSION['me
         header('Location: community.php#feed'); exit;
     }
 
-    if ($action === 'toggle_like') {
-        $postId = (int)($_POST['post_id'] ?? 0);
-        if ($postId) {
-            $chk = $pdo->prepare('SELECT 1 FROM community_likes WHERE post_id=? AND member_id=?');
-            $chk->execute([$postId, $memberId]);
-            if ($chk->fetch()) {
-                $pdo->prepare('DELETE FROM community_likes WHERE post_id=? AND member_id=?')->execute([$postId, $memberId]);
-            } else {
-                try {
-                    $pdo->prepare('INSERT INTO community_likes (post_id, member_id) VALUES (?,?)')->execute([$postId, $memberId]);
-                } catch (PDOException $e) { /* already liked, ignore duplicate */ }
-            }
-        }
-        header('Location: community.php#post-' . $postId); exit;
-    }
 }
 
 $guidelines    = setting('community_guidelines');
@@ -180,7 +165,7 @@ if ($isMember) {
     $hasMorePosts = count($posts) === COMMUNITY_PAGE_SIZE;
 }
 
-// ── Community stats (sidebar social proof) ──
+// ── Community stats (sidebar) ──
 $communityStats = [
     'members'   => (int) $pdo->query("SELECT COUNT(*) FROM members WHERE status='active' AND " . REAL_MEMBER_SQL)->fetchColumn(),
     'posts'     => (int) $pdo->query("SELECT COUNT(*) FROM community_posts WHERE is_hidden=0")->fetchColumn(),

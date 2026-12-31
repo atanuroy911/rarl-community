@@ -61,8 +61,8 @@ if (($m['standing'] ?? '') === 'lapsed') $statusChip = ['Paused', 'bg-amber-50 t
 $standing = null;
 if (standingEnabled() && in_array($m['status'], ['active', 'inactive'], true)) {
     $rules = standingRules();
-    $standing = standingScores([$memberId])[$memberId] ?? null;
-    // Reached the target since a reminder: clear it now rather than at the next daily check.
+    $standing = standingMembers([$memberId])[$memberId] ?? null;
+    // Attended or published since a reminder: clear it now.
     if ($standing && $standing['meets'] && $m['status'] === 'active' && in_array($standing['standing'], ['warned_1', 'warned_2'], true)) {
         $pdo->prepare("UPDATE members SET standing = 'good', standing_changed_at = NOW() WHERE id = ?")->execute([$memberId]);
         $standing['standing'] = 'good';
@@ -119,41 +119,32 @@ echo htmlHead('My Membership');
       </section>
 
       <?php if ($standing):
-        $pct = $rules['target'] ? min(100, (int)round($standing['points'] / $rules['target'] * 100)) : 100;
         $deadline = $standing['standing_changed_at'] ? date('d M Y', strtotime($standing['standing_changed_at']) + $rules['grace'] * 86400) : null;
         $months = max(1, (int)round($rules['window'] / 30));
         $state = match ($standing['standing']) {
-            'warned_1' => ['Reminder sent', 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', 'Reach ' . $rules['target'] . ' points by ' . $deadline . ' to keep your membership active.'],
-            'warned_2' => ['Final reminder', 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', 'Reach ' . $rules['target'] . ' points by ' . $deadline . ', or your membership, ID card and membership certificate may be paused.'],
+            'warned_1' => ['Reminder sent', 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', 'Please attend an event or submit a paper by ' . $deadline . ' to keep your membership active.'],
+            'warned_2' => ['Final reminder', 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', 'Please attend an event or submit a paper by ' . $deadline . '. Otherwise your membership, ID card and membership certificate may be paused.'],
             'lapsed'   => ['Paused', 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', 'Your membership is paused. Contact the RARL team to reactivate it.'],
             default    => $standing['meets'] ? ['Good standing', 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300', 'You meet the activity requirement for membership.']
-                                             : ['Below target', 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', 'You need ' . ($rules['target'] - $standing['points']) . ' more point' . ($rules['target'] - $standing['points'] === 1 ? '' : 's') . ' to stay in good standing.'],
+                                             : ['No recent activity', 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', 'Members are asked to attend an event or publish a paper with the RARL affiliation every ' . $months . ' months.'],
         };
         if ($standing['standing_exempt']) $state = ['Good standing', 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300', 'Your membership is kept active by the RARL team.'];
         $ways = [
-          ['fa-video', 'Events attended', (int)$standing['events'], $rules['event'], 'events.php', 'Find an event'],
-          ['fa-brands fa-linkedin', 'RARL events shared on LinkedIn', (int)$standing['shares'], $rules['share'], 'events.php', 'Share an event'],
-          ['fa-file-lines', 'Papers with the RARL affiliation', (int)$standing['papers'], $rules['paper'], 'publications.php', 'Submit a paper'],
-          ['fa-right-to-bracket', 'Signed in', $standing['signed_in'] ? 1 : 0, $rules['login'], null, null],
+          ['fa-calendar-days', 'Events attended', (int)$standing['events'], 'events.php', 'See events'],
+          ['fa-file-lines', 'Papers with the RARL affiliation', (int)$standing['papers'], 'publications.php', 'Submit a paper'],
         ]; ?>
       <section id="standing" class="rarl-panel p-5 scroll-mt-24">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-          <h2 class="font-heading font-bold text-lg text-gray-900 dark:text-white">Activity &amp; standing</h2>
+          <h2 class="font-heading font-bold text-lg text-gray-900 dark:text-white">Activity in the last <?= $months ?> months</h2>
           <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold <?= $state[1] ?>"><?= $state[0] ?></span>
         </div>
         <p class="text-sm text-gray-600 dark:text-gray-400"><?= $h($state[2]) ?></p>
-        <div class="mt-4 flex items-center gap-3">
-          <div class="flex-1 h-2.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden" role="progressbar" aria-valuenow="<?= (int)$standing['points'] ?>" aria-valuemin="0" aria-valuemax="<?= (int)$rules['target'] ?>" aria-label="Activity points">
-            <div class="h-full rounded-full <?= $standing['meets'] ? 'bg-green-600' : 'bg-rarl-red' ?>" style="width:<?= $pct ?>%"></div>
-          </div>
-          <span class="text-sm font-semibold text-gray-900 dark:text-white whitespace-nowrap"><?= (int)$standing['points'] ?> / <?= (int)$rules['target'] ?> points</span>
-        </div>
-        <p class="text-xs text-gray-500 mt-1">Points from the last <?= $months ?> months.</p>
         <ul class="mt-4 grid sm:grid-cols-2 gap-2">
-          <?php foreach ($ways as [$icon, $label, $n, $pts, $href, $cta]): ?>
+          <?php foreach ($ways as [$icon, $label, $n, $href, $cta]): ?>
           <li class="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
-            <span class="w-9 h-9 rounded-lg bg-white dark:bg-gray-900 text-rarl-red flex items-center justify-center flex-shrink-0"><i class="<?= str_contains($icon, 'fa-brands') ? $icon : 'fa-solid ' . $icon ?>"></i></span>
-            <span class="flex-1 min-w-0"><span class="block text-sm text-gray-900 dark:text-white"><?= $label ?></span><span class="block text-xs text-gray-500"><?= $n ?> × <?= $pts ?> pt<?= $pts == 1 ? '' : 's' ?><?php if ($href): ?> · <a href="<?= $href ?>" class="text-rarl-red font-semibold hover:underline"><?= $cta ?></a><?php endif; ?></span></span>
+            <span class="w-9 h-9 rounded-lg bg-white dark:bg-gray-900 text-rarl-red flex items-center justify-center flex-shrink-0"><i class="fa-solid <?= $icon ?>"></i></span>
+            <span class="flex-1 min-w-0"><span class="block text-sm text-gray-900 dark:text-white"><?= $label ?></span><a href="<?= $href ?>" class="text-xs text-rarl-red font-semibold hover:underline"><?= $cta ?></a></span>
+            <span class="text-lg font-semibold text-gray-900 dark:text-white"><?= $n ?></span>
           </li>
           <?php endforeach; ?>
         </ul>

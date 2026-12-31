@@ -1,10 +1,9 @@
 <?php
 /**
  * RARL Admin — Membership standing.
- * Activity rules that keep membership meaningful: points for attending events,
- * sharing RARL events on LinkedIn, papers with the RARL affiliation and signing
- * in. Members below the target are due a first reminder, then a final one,
- * then a pause. Nothing happens automatically: admins pick members and apply
+ * Each member's events attended and papers with the RARL affiliation. Members
+ * with neither in the look-back period are due a first reminder, then a final
+ * one, then a pause. Nothing happens automatically: admins pick members and apply
  * their next step, with or without an email, when they choose.
  */
 require_once __DIR__ . '/auth.php';
@@ -17,11 +16,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
         $num = fn($k, $min, $max) => (string)max($min, min($max, (int)($_POST[$k] ?? 0)));
         settingSet('standing_enabled', !empty($_POST['enabled']) ? '1' : '0');
         settingSet('standing_window_days', $num('window', 30, 730));
-        settingSet('standing_target_points', $num('target', 1, 100));
-        settingSet('standing_pts_event', $num('pts_event', 0, 50));
-        settingSet('standing_pts_share', $num('pts_share', 0, 50));
-        settingSet('standing_pts_paper', $num('pts_paper', 0, 50));
-        settingSet('standing_pts_login', $num('pts_login', 0, 50));
         settingSet('standing_grace_days', $num('grace', 3, 90));
         settingSet('standing_new_member_days', $num('newbie', 0, 365));
         $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Standing rules saved.'];
@@ -48,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
 
 $rules = standingRules();
 $enabled = standingEnabled();
-$scores = standingScores();
+$scores = standingMembers();
 $preview = [];
 foreach ($scores as $id => $s) if ($a = standingNextAction($s, $rules)) $preview[$id] = $a;
 $counts = ['good' => 0, 'warned_1' => 0, 'warned_2' => 0, 'lapsed' => 0, 'below' => 0, 'exempt' => 0];
@@ -70,7 +64,7 @@ $rows = array_filter($scores, function ($s) use ($filter, $q, $preview) {
         default   => true,
     };
 });
-usort($rows, fn($a, $b) => [$a['points'], $a['id']] <=> [$b['points'], $b['id']]);
+usort($rows, fn($a, $b) => [$a['events'] + $a['papers'], $a['id']] <=> [$b['events'] + $b['papers'], $b['id']]);
 $lastRun = setting('standing_last_run', '');
 
 adminWrap(function () use ($rules, $enabled, $scores, $preview, $counts, $rows, $filter, $q, $lastRun) {
@@ -85,7 +79,7 @@ adminWrap(function () use ($rules, $enabled, $scores, $preview, $counts, $rows, 
 <div class="rarl-page-head">
   <div>
     <h1>Membership standing</h1>
-    <p>Keep membership meaningful: members earn points by taking part. Below the target they get two reminders, then their membership is paused, which also stops their ID card and membership certificate verifying.</p>
+    <p>Events attended and papers published in the last <?= (int)$rules['window'] ?> days. You can remind members who have neither, and later pause their membership, which also stops their ID card and membership certificate verifying.</p>
   </div>
 </div>
 
@@ -96,7 +90,7 @@ adminWrap(function () use ($rules, $enabled, $scores, $preview, $counts, $rows, 
 </div>
 
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-  <?php foreach ([['all', 'Members', count($scores)], ['below', 'Below target', $counts['below']], ['warned', 'Reminded', $counts['warned_1'] + $counts['warned_2']], ['lapsed', 'Paused', $counts['lapsed']], ['exempt', 'Exempt', $counts['exempt']], ['next', 'Next step due', count($preview)]] as [$k, $l, $n]): ?>
+  <?php foreach ([['all', 'Members', count($scores)], ['below', 'No activity', $counts['below']], ['warned', 'Reminded', $counts['warned_1'] + $counts['warned_2']], ['lapsed', 'Paused', $counts['lapsed']], ['exempt', 'Exempt', $counts['exempt']], ['next', 'Next step due', count($preview)]] as [$k, $l, $n]): ?>
   <a href="standing.php?show=<?= $k ?>" class="rarl-card p-3 hover:border-rarl-red <?= $filter === $k ? 'ring-2 ring-rarl-red/30 border-rarl-red' : '' ?>"><span class="block text-xs text-gray-500"><?= $l ?></span><span class="block text-xl font-bold text-gray-900"><?= number_format($n) ?></span></a>
   <?php endforeach; ?>
 </div>
@@ -118,19 +112,17 @@ adminWrap(function () use ($rules, $enabled, $scores, $preview, $counts, $rows, 
     <div class="overflow-x-auto">
     <table class="w-full text-sm">
       <thead class="bg-gray-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
-        <tr><th class="pl-4 py-2.5 w-8"><input type="checkbox" id="apply-all" class="w-4 h-4 accent-rarl-red" aria-label="Select everyone with a step due"></th><th class="px-3 py-2.5">Member</th><th class="px-2 py-2.5 text-center" title="Events attended">Events</th><th class="px-2 py-2.5 text-center" title="LinkedIn shares">Shares</th><th class="px-2 py-2.5 text-center">Papers</th><th class="px-2 py-2.5 text-center" title="Signed in during the window">Login</th><th class="px-2 py-2.5 text-center">Points</th><th class="px-3 py-2.5">Standing</th><th class="px-3 py-2.5 text-right">Actions</th></tr>
+        <tr><th class="pl-4 py-2.5 w-8"><input type="checkbox" id="apply-all" class="w-4 h-4 accent-rarl-red" aria-label="Select everyone with a step due"></th><th class="px-3 py-2.5">Member</th><th class="px-2 py-2.5 text-center" title="Events attended">Events</th><th class="px-2 py-2.5 text-center">Papers</th><th class="px-3 py-2.5">Last sign-in</th><th class="px-3 py-2.5">Standing</th><th class="px-3 py-2.5 text-right">Actions</th></tr>
       </thead>
       <tbody class="divide-y divide-gray-100">
-      <?php if (!$rows): ?><tr><td colspan="9" class="px-4 py-10 text-center text-gray-500">No members here.</td></tr><?php endif; ?>
+      <?php if (!$rows): ?><tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">No members here.</td></tr><?php endif; ?>
       <?php foreach (array_slice($rows, 0, 500) as $s): $st = $standingLabel[$s['standing']]; $next = $preview[$s['id']] ?? null; ?>
         <tr class="<?= $s['meets'] ? '' : 'bg-amber-50/30' ?>">
           <td class="pl-4 py-2.5"><?php if ($next): ?><input type="checkbox" name="ids[]" value="<?= (int)$s['id'] ?>" form="apply-form" class="apply-row w-4 h-4 accent-rarl-red" aria-label="Select <?= ex($name($s)) ?>"><?php endif; ?></td>
           <td class="px-3 py-2.5"><a href="member-edit.php?id=<?= (int)$s['id'] ?>" class="font-medium text-gray-900 hover:text-rarl-red"><?= ex($name($s)) ?></a><span class="block text-xs text-gray-500"><?= ex($s['email']) ?><?= time() < $s['protected_until'] && !$s['meets'] ? ' · new, checked from ' . date('d M Y', $s['protected_until']) : '' ?></span></td>
           <td class="px-2 py-2.5 text-center"><?= (int)$s['events'] ?></td>
-          <td class="px-2 py-2.5 text-center"><?= (int)$s['shares'] ?></td>
           <td class="px-2 py-2.5 text-center"><?= (int)$s['papers'] ?></td>
-          <td class="px-2 py-2.5 text-center"><?= $s['signed_in'] ? '<i class="fa-solid fa-check text-green-600" title="Signed in"></i>' : '<span class="text-gray-300">—</span>' ?></td>
-          <td class="px-2 py-2.5 text-center font-semibold <?= $s['meets'] ? 'text-green-700' : 'text-amber-700' ?>"><?= (int)$s['points'] ?>/<?= (int)$rules['target'] ?></td>
+          <td class="px-3 py-2.5 whitespace-nowrap text-gray-600"><?= $s['last_login_at'] ? date('d M Y', strtotime($s['last_login_at'])) : 'Never' ?></td>
           <td class="px-3 py-2.5">
             <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold <?= $st[1] ?>"><?= $st[0] ?></span>
             <?php if ($s['standing_exempt']): ?><span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700">Exempt</span><?php endif; ?>
@@ -156,24 +148,14 @@ adminWrap(function () use ($rules, $enabled, $scores, $preview, $counts, $rows, 
       <?= acsrfField() ?><input type="hidden" name="action" value="save">
       <label class="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-gray-50">
         <input type="checkbox" role="switch" name="enabled" value="1" <?= $enabled ? 'checked' : '' ?> class="rarl-switch mt-0.5">
-        <span><span class="block font-semibold text-gray-900">Show members their activity points</span><span class="block text-xs text-gray-500">Adds an "Activity &amp; standing" card to each member's Membership page. Nothing is sent automatically.</span></span>
+        <span><span class="block font-semibold text-gray-900">Show members their activity</span><span class="block text-xs text-gray-500">Lists their events and papers on their Membership page. Nothing is sent automatically.</span></span>
       </label>
-      <div class="grid grid-cols-2 gap-2">
-        <label><span class="block text-xs font-semibold text-gray-600 mb-1">Look back (days)</span><input type="number" name="window" min="30" max="730" value="<?= (int)$rules['window'] ?>" class="<?= $input ?>"></label>
-        <label><span class="block text-xs font-semibold text-gray-600 mb-1">Target points</span><input type="number" name="target" min="1" max="100" value="<?= (int)$rules['target'] ?>" class="<?= $input ?>"></label>
-      </div>
-      <p class="text-xs font-semibold text-gray-600 pt-1">Points for each</p>
-      <div class="grid grid-cols-2 gap-2">
-        <label><span class="block text-xs text-gray-600 mb-1">Event attended</span><input type="number" name="pts_event" min="0" max="50" value="<?= (int)$rules['event'] ?>" class="<?= $input ?>"></label>
-        <label><span class="block text-xs text-gray-600 mb-1">LinkedIn share</span><input type="number" name="pts_share" min="0" max="50" value="<?= (int)$rules['share'] ?>" class="<?= $input ?>"></label>
-        <label><span class="block text-xs text-gray-600 mb-1">Paper (RARL affiliation)</span><input type="number" name="pts_paper" min="0" max="50" value="<?= (int)$rules['paper'] ?>" class="<?= $input ?>"></label>
-        <label><span class="block text-xs text-gray-600 mb-1">Signed in</span><input type="number" name="pts_login" min="0" max="50" value="<?= (int)$rules['login'] ?>" class="<?= $input ?>"></label>
-      </div>
+      <label class="block"><span class="block text-xs font-semibold text-gray-600 mb-1">Look back (days)</span><input type="number" name="window" min="30" max="730" value="<?= (int)$rules['window'] ?>" class="<?= $input ?>"></label>
       <div class="grid grid-cols-2 gap-2">
         <label><span class="block text-xs font-semibold text-gray-600 mb-1">Days between steps</span><input type="number" name="grace" min="3" max="90" value="<?= (int)$rules['grace'] ?>" class="<?= $input ?>"></label>
-        <label><span class="block text-xs font-semibold text-gray-600 mb-1">New members free for (days)</span><input type="number" name="newbie" min="0" max="365" value="<?= (int)$rules['newbie'] ?>" class="<?= $input ?>"></label>
+        <label><span class="block text-xs font-semibold text-gray-600 mb-1">New members: first check after (days)</span><input type="number" name="newbie" min="0" max="365" value="<?= (int)$rules['newbie'] ?>" class="<?= $input ?>"></label>
       </div>
-      <p class="text-xs text-gray-500">Steps for members below target: first reminder → at least <?= (int)$rules['grace'] ?> days → final reminder → at least <?= (int)$rules['grace'] ?> days → pause. Each step is applied only when you choose. Shares count when members use the LinkedIn button on an event (once per event).</p>
+      <p class="text-xs text-gray-500">Members with no event and no paper in this period: first reminder → at least <?= (int)$rules['grace'] ?> days → final reminder → at least <?= (int)$rules['grace'] ?> days → pause. Each step is applied only when you choose.</p>
       <button class="rarl-btn rarl-btn-primary w-full justify-center"><i class="fa-solid fa-floppy-disk"></i> Save rules</button>
     </form>
   </section>

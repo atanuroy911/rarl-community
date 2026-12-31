@@ -1558,8 +1558,8 @@ function systemPosterMemberId(): ?int {
 
 // ── Community post card renderer ────────────────────────────
 // Shared by the initial community.php page load and the lazy-load AJAX
-// endpoint (?ajax=posts) — one post's full HTML (content, image, like/comment
-// counts, comments, reply form, and edit/delete controls if $myMemberId owns it).
+// endpoint (?ajax=posts) — one post's full HTML (content, image,
+// comments, reply form, and edit/delete controls if $myMemberId owns it).
 // Members follow RARL rather than post, so replies under team posts are off
 // unless an admin turns them on (Admin → Community → Member replies). Off
 // also hides existing replies, since they show other members' names.
@@ -1568,14 +1568,6 @@ function communityCommentsEnabled(): bool {
 }
 
 function renderCommunityPost(PDO $pdo, array $post, int $myMemberId): string {
-    $likeCountStmt = $pdo->prepare('SELECT COUNT(*) FROM community_likes WHERE post_id=?');
-    $likeCountStmt->execute([$post['id']]);
-    $likeCount = (int) $likeCountStmt->fetchColumn();
-
-    $likedStmt = $pdo->prepare('SELECT 1 FROM community_likes WHERE post_id=? AND member_id=?');
-    $likedStmt->execute([$post['id'], $myMemberId]);
-    $likedByMe = (bool) $likedStmt->fetch();
-
     $commentsStmt = $pdo->prepare('SELECT community_comments.*, members.full_name, members.lab_name, members.type, members.avatar_path
                                      FROM community_comments JOIN members ON members.id = community_comments.member_id
                                      WHERE post_id=? AND is_hidden=0 ORDER BY created_at ASC');
@@ -1655,16 +1647,6 @@ function renderCommunityPost(PDO $pdo, array $post, int $myMemberId): string {
         </form>
       </div>
       <?php endif; ?>
-
-      <div class="flex items-center gap-5 sm:gap-4 mb-4 py-1 border-y sm:border-y-0 border-gray-100 dark:border-gray-800">
-        <form method="POST">
-          <?= csrfField() ?><input type="hidden" name="action" value="toggle_like"><input type="hidden" name="post_id" value="<?= $pid ?>">
-          <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold py-2 <?= $likedByMe ? 'text-rarl-red' : 'text-gray-400 hover:text-rarl-red' ?> transition-colors">
-            <?= $likedByMe ? '<i class="fa-solid fa-heart"></i>' : '<i class="fa-regular fa-heart"></i>' ?> <?= $likeCount ?>
-          </button>
-        </form>
-        <?php if (communityCommentsEnabled()): ?><span class="text-xs text-gray-400 py-2"><i class="fa-solid fa-comment"></i> <?= count($comments) ?></span><?php endif; ?>
-      </div>
 
       <?php if (communityCommentsEnabled()): ?>
       <?php if (!empty($comments)): ?>
@@ -3028,7 +3010,7 @@ function rarlFeedItems(?int $sectionId, bool $isMember, int $limit = 20, string 
         foreach ($st as $a) $items[] = ['kind' => 'announcement', 'at' => $a['created_at'], 'pinned' => (bool)$a['is_pinned'], 'row' => $a];
     });
     if ($isMember) $try(function () use ($pdo, &$items, $q, $like) {
-        $sql = 'SELECT p.*, (SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count, (SELECT COUNT(*) FROM community_comments c WHERE c.post_id = p.id) AS comment_count FROM community_posts p WHERE p.is_hidden = 0' . ($q !== '' ? ' AND p.body LIKE ?' : '') . ' ORDER BY p.created_at DESC LIMIT 30';
+        $sql = 'SELECT p.*, (SELECT COUNT(*) FROM community_comments c WHERE c.post_id = p.id) AS comment_count FROM community_posts p WHERE p.is_hidden = 0' . ($q !== '' ? ' AND p.body LIKE ?' : '') . ' ORDER BY p.created_at DESC LIMIT 30';
         $st = $pdo->prepare($sql); $st->execute($q !== '' ? [$like] : []);
         foreach ($st as $p) $items[] = ['kind' => 'post', 'at' => $p['created_at'], 'pinned' => (bool)$p['is_pinned'], 'row' => $p];
     });
@@ -3108,7 +3090,7 @@ function renderFeedItem(array $it): string {
             $body = ($r['body_format'] ?? 'markdown') === 'html' ? sanitizeRichHtml((string)$r['body']) : markdownToHtml((string)$r['body']);
             return '<article class="' . $card . '">' . $head('fa-flask', 'Team update')
                  . '<div class="md-content text-[15px] text-gray-800 dark:text-gray-200 leading-relaxed line-clamp-[8]">' . $body . '</div>' . $img
-                 . '<div class="flex items-center gap-4 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-500"><span><i class="fa-solid fa-thumbs-up"></i> ' . (int)($r['like_count'] ?? 0) . '</span>' . (communityCommentsEnabled() ? '<span>' . (int)($r['comment_count'] ?? 0) . ' replies</span>' : '')
+                 . '<div class="flex items-center gap-4 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-500">' . (communityCommentsEnabled() ? '<span>' . (int)($r['comment_count'] ?? 0) . ' replies</span>' : '')
                  . '<a href="community.php#post-' . (int)$r['id'] . '" class="ml-auto font-semibold text-gray-600 dark:text-gray-300 hover:text-rarl-red">Open in Updates →</a></div></article>';
         case 'event':
             $date = html_entity_decode(eventWhenText($r), ENT_QUOTES);

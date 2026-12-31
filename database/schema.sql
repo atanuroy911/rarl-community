@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS `community_comments` (
   KEY `member_id` (`member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- No longer used (likes were removed); kept for the old rows.
 CREATE TABLE IF NOT EXISTS `community_likes` (
   `post_id` int(11) NOT NULL,
   `member_id` int(11) NOT NULL,
@@ -211,6 +212,7 @@ CREATE TABLE IF NOT EXISTS `event_guest_registrations` (
   KEY `member_id` (`member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- No longer used (LinkedIn shares are not counted any more); kept for the old rows.
 CREATE TABLE IF NOT EXISTS `member_activity` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `member_id` int(11) NOT NULL,

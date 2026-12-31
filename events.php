@@ -458,7 +458,7 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
           </details>
           <?php endif; ?>
           <?php if ($e['visibility'] !== 'unlisted'): ?>
-          <a href="share.php?type=event&amp;id=<?= $id ?>" target="_blank" rel="noopener" class="ev-icon" title="Share on LinkedIn<?= $isActiveMember ? ' (counts towards your membership)' : '' ?>" aria-label="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+          <a href="share.php?type=event&amp;id=<?= $id ?>" target="_blank" rel="noopener" class="ev-icon" title="Share on LinkedIn" aria-label="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
           <?php endif; ?>
           <button type="button" class="ev-btn ev-btn-quiet" data-share-url="<?= ex($link) ?>" data-share-title="<?= ex($e['title']) ?>" title="<?= $e['visibility'] === 'unlisted' ? 'Private link: only share it with people who should see this event' : 'Share' ?>" aria-label="Share event"><i class="fa-solid fa-arrow-up-from-bracket"></i><span class="hidden sm:inline" data-share-label>Share</span></button>
         </span>

@@ -136,7 +136,6 @@ foreach ($pdo->query('SELECT `key`,`value` FROM settings')->fetchAll() as $r) $s
 unpinPastEventPosts();
 $announcements = $pdo->query('SELECT * FROM announcements ORDER BY is_published DESC, is_pinned DESC, created_at DESC')->fetchAll();
 $posts = $pdo->query('SELECT p.*, m.full_name, m.lab_name, m.type,
-        (SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count,
         (SELECT COUNT(*) FROM community_comments c WHERE c.post_id = p.id) AS comment_count
     FROM community_posts p JOIN members m ON m.id = p.member_id ORDER BY p.created_at DESC LIMIT 100')->fetchAll();
 $comments = $pdo->query('SELECT c.*, m.full_name, m.lab_name, m.type FROM community_comments c JOIN members m ON m.id = c.member_id ORDER BY c.created_at DESC LIMIT 100')->fetchAll();
@@ -161,7 +160,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
 <div class="rarl-page-head">
   <div>
     <h1>Community</h1>
-    <p>Everything members see in their Home and Updates feeds comes from here. Members follow, like and RSVP; they don't post.</p>
+    <p>Everything members see in their Home and Updates feeds comes from here. Members read it and register for events; they don't post.</p>
   </div>
   <a href="../community.php" target="_blank" class="rarl-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> View Updates page</a>
 </div>
@@ -171,7 +170,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
     ['Reach', number_format($memberCount), 'active members', 'fa-users'],
     ['Live announcements', $liveCount, 'of ' . count($announcements) . ' total', 'fa-bullhorn'],
     ['Team posts', count(array_filter($posts, fn($p) => !$p['is_hidden'])), 'visible in feed', 'fa-newspaper'],
-    ['Member replies', $commentsOn ? 'On' : 'Off', $commentsOn ? count($comments) . ' replies' : 'members can only like', 'fa-comments'],
+    ['Member replies', $commentsOn ? 'On' : 'Off', $commentsOn ? count($comments) . ' replies' : 'members read only', 'fa-comments'],
   ] as [$label, $val, $sub, $icon]): ?>
   <div class="rarl-stat"><span class="rarl-stat-label"><i class="fa-solid <?= $icon ?>"></i> <?= $label ?></span><span class="rarl-stat-value"><?= $val ?></span><span class="text-xs text-[color:var(--muted-fg)]"><?= $sub ?></span></div>
   <?php endforeach; ?>
@@ -327,7 +326,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
     <?= bulkBar([
         ['label' => 'Hide', 'op' => 'hide', 'class' => 'bg-gray-600 hover:bg-gray-500'],
         ['label' => 'Unhide', 'op' => 'unhide', 'class' => 'bg-blue-600 hover:bg-blue-500'],
-        ['label' => 'Delete', 'op' => 'delete', 'class' => 'bg-red-600 hover:bg-red-500', 'confirm' => 'Delete all selected posts and their replies/likes?'],
+        ['label' => 'Delete', 'op' => 'delete', 'class' => 'bg-red-600 hover:bg-red-500', 'confirm' => 'Delete all selected posts and their replies?'],
     ], 'posts') ?>
     <ul class="divide-y divide-[color:var(--border)] max-h-[70vh] overflow-y-auto">
       <?php foreach ($posts as $post): ?>
@@ -337,7 +336,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
           <div class="flex flex-wrap items-center gap-1.5 mb-1 text-xs text-[color:var(--muted-fg)]">
             <?php if ($post['is_hidden']): ?><span class="rarl-badge rarl-badge-red">Hidden</span><?php endif; ?>
             <?php if ($post['is_pinned']): ?><span class="rarl-badge rarl-badge-amber"><i class="fa-solid fa-thumbtack"></i> Pinned</span><?php endif; ?>
-            <span><?= date('d M Y', strtotime($post['created_at'])) ?></span> · <span><i class="fa-solid fa-thumbs-up"></i> <?= (int)$post['like_count'] ?></span><?php if ($post['comment_count']): ?> · <span><?= (int)$post['comment_count'] ?> replies</span><?php endif; ?>
+            <span><?= date('d M Y', strtotime($post['created_at'])) ?></span><?php if ($post['comment_count']): ?> · <span><?= (int)$post['comment_count'] ?> replies</span><?php endif; ?>
           </div>
           <p class="text-sm line-clamp-3"><?= ex(communityBodyExcerpt($post['body'], 220)) ?></p>
           <?php if (!empty($post['image_path'])): ?><img src="<?= UPLOADS_URL ?>/community/<?= ex($post['image_path']) ?>" alt="" class="max-h-24 rounded-lg mt-2"/><?php endif; ?>
@@ -345,7 +344,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
         <div class="flex items-start gap-1 flex-shrink-0">
           <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="<?= $post['is_pinned'] ? 'unpin_post' : 'pin_post' ?>"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><button class="rarl-icon-btn" title="<?= $post['is_pinned'] ? 'Unpin' : 'Pin' ?>" data-no-loading><i class="fa-solid fa-thumbtack <?= $post['is_pinned'] ? 'text-amber-600' : '' ?>"></i></button></form>
           <form method="POST"><?= acsrfField() ?><input type="hidden" name="action" value="<?= $post['is_hidden'] ? 'unhide_post' : 'hide_post' ?>"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><button class="rarl-icon-btn" title="<?= $post['is_hidden'] ? 'Show' : 'Hide' ?>" data-no-loading><i class="fa-solid <?= $post['is_hidden'] ? 'fa-eye' : 'fa-eye-slash' ?>"></i></button></form>
-          <form method="POST" data-confirm="Delete this post and all its replies and likes?"><?= acsrfField() ?><input type="hidden" name="action" value="delete_post"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><button class="rarl-icon-btn danger" title="Delete"><i class="fa-solid fa-trash"></i></button></form>
+          <form method="POST" data-confirm="Delete this post and all its replies?"><?= acsrfField() ?><input type="hidden" name="action" value="delete_post"><input type="hidden" name="post_id" value="<?= (int)$post['id'] ?>"><button class="rarl-icon-btn danger" title="Delete"><i class="fa-solid fa-trash"></i></button></form>
         </div>
       </li>
       <?php endforeach; ?>
@@ -400,7 +399,7 @@ adminWrap(function () use ($settings, $announcements, $posts, $comments, $tab, $
   <label class="flex items-start gap-3 p-4 rounded-[var(--radius)] border border-[color:var(--border)] cursor-pointer">
     <input type="checkbox" role="switch" name="community_comments_enabled" value="1" <?= $commentsOn ? 'checked' : '' ?> class="rarl-switch mt-0.5">
     <span><span class="block text-sm font-semibold">Let members reply to team posts</span>
-    <span class="block text-xs text-[color:var(--muted-fg)] mt-0.5">Off by default: members follow and like, but don't post. Turning this on shows a reply box under each team post, and replies show the member's name and photo to other members.</span></span>
+    <span class="block text-xs text-[color:var(--muted-fg)] mt-0.5">Off by default: members read, but don't post. Turning this on shows a reply box under each team post, and replies show the member's name and photo to other members.</span></span>
   </label>
   <div class="flex justify-end"><button class="rarl-btn rarl-btn-primary">Save settings</button></div>
 </form>

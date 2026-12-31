@@ -144,6 +144,25 @@ $ok('the email', $sub === 'Thank you for joining CI Thanks & more' && str_contai
 $pdo->exec("DELETE FROM email_queue WHERE batch_label LIKE 'Thank you: CI Thanks%'"); $pdo->exec("DELETE FROM certificates WHERE event_id = $tid");
 foreach (['event_thanks', 'event_registrations', 'event_guest_registrations'] as $t) $pdo->exec("DELETE FROM $t WHERE event_id = $tid"); $pdo->exec("DELETE FROM events WHERE id = $tid");
 
+// ── Membership activity ──
+$cm = (int)$pdo->query("SELECT id FROM members WHERE email = 'ci@example.com'")->fetchColumn(); $r = standingRules();
+$old = $pdo->query("SELECT created_at, standing, standing_changed_at, status FROM members WHERE id = $cm")->fetch();
+$pdo->exec("UPDATE members SET created_at = NOW() - INTERVAL 2 YEAR, standing = 'good', standing_changed_at = NULL, status = 'active' WHERE id = $cm");
+$base = standingMembers([$cm])[$cm];
+$pdo->exec("INSERT INTO events (title, type, visibility, event_date, event_time, timezone, is_active) VALUES ('CI Activity', 'webinar', 'public', CURDATE() - INTERVAL 400 DAY, '10:00:00', 'UTC', 1)"); $aid = (int)$pdo->lastInsertId();
+$pdo->exec("INSERT INTO event_registrations (event_id, member_id, status) VALUES ($aid, $cm, 'attended')");
+$ok('an event before the period does not count', standingMembers([$cm])[$cm]['events'] == $base['events']);
+$pdo->exec("UPDATE events SET event_date = CURDATE() - INTERVAL 5 DAY WHERE id = $aid"); $s = standingMembers([$cm])[$cm];
+$ok('one recent event is enough', $s['events'] == $base['events'] + 1 && $s['meets'] && standingNextAction($s, $r) === null);
+$ok('an event clears a reminder', standingNextAction(['standing' => 'warned_1'] + $s, $r) === 'recover');
+$none = ['events' => 0, 'papers' => 0, 'meets' => false] + $s;
+$ok('neither event nor paper: a reminder is due', standingNextAction($none, $r) === 'warn_1');
+foreach (['warn_1', 'warn_2', 'lapse'] as $a) standingEmail($none, $a, $r, 'ci-standing');
+$mails = $pdo->query("SELECT * FROM email_queue WHERE batch_label = 'Membership standing' ORDER BY id DESC LIMIT 3")->fetchAll();
+$ok('the emails mention no points', count($mails) === 3 && !preg_match('/\bpoints?\b|\bpts?\b|LinkedIn/i', strip_tags(json_encode($mails))));
+$pdo->exec("DELETE FROM email_queue WHERE batch_label = 'Membership standing'"); $pdo->exec("DELETE FROM event_registrations WHERE event_id = $aid"); $pdo->exec("DELETE FROM events WHERE id = $aid");
+$pdo->prepare("UPDATE members SET created_at = ?, standing = ?, standing_changed_at = ?, status = ? WHERE id = ?")->execute([...array_values($old), $cm]);
+
 // Leave the seeded data as it was.
 $pdo->exec("UPDATE talks SET title = 'CI Swarm Robotics', slug = 'ci-swarm-robotics', file_hash = NULL, blog_post_id = NULL, blog_post_url = NULL WHERE id = 1");
 $pdo->exec("DELETE FROM settings WHERE `key` = 'blog_share'"); $pdo->exec("DELETE FROM announcements WHERE title = 'CI dup notice'");
