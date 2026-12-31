@@ -31,7 +31,7 @@ echo htmlHead('Join the Robotics & Automation Research Lab (RARL)', false, ['des
     <h1 class="font-heading text-gray-900 dark:text-white" style="font-size:clamp(2.3rem,1.5rem + 3.2vw,3.9rem);line-height:1.08;letter-spacing:-.035em;max-width:15ch"><?= ex(setting('home_hero_title', 'Join the Global RARL Research Community')) ?></h1>
     <p class="mt-6 text-lg text-gray-600 dark:text-gray-400 max-w-[34rem]"><?= ex(setting('home_hero_subtitle', 'Join a global robotics research community. Access curated learning resources, receive newsletters, attend events, and earn verifiable digital certificates for your contributions.')) ?></p>
     <div class="mt-9 flex flex-wrap gap-3">
-      <a href="register.php" class="rarl-cta">Join for free</a>
+      <a href="register.php" class="rarl-cta">Join RARL</a>
       <a href="resources.php" class="rarl-quiet">Browse resources</a>
     </div>
     <p class="mt-4 text-sm text-gray-500"><?= ex(setting('home_hero_badge', 'Now Open for Membership')) ?></p>
@@ -112,7 +112,7 @@ echo htmlHead('Join the Robotics & Automation Research Lab (RARL)', false, ['des
   <div class="border-t border-gray-200 dark:border-gray-800 pt-16 grid lg:grid-cols-[1fr_1.6fr] gap-10 lg:gap-16">
     <div>
       <h2 class="font-heading text-3xl text-gray-900 dark:text-white">How to join</h2>
-      <a href="register.php" class="rarl-cta mt-7">Join for free</a>
+      <a href="register.php" class="rarl-cta mt-7">Join RARL</a>
     </div>
     <div>
       <ol class="grid sm:grid-cols-3 gap-8">
@@ -120,7 +120,7 @@ echo htmlHead('Join the Robotics & Automation Research Lab (RARL)', false, ['des
         <li><span class="font-heading font-semibold text-rarl-red"><?= $i + 1 ?></span><h3 class="mt-1 font-semibold text-gray-900 dark:text-white"><?= $t ?></h3><p class="mt-1 text-sm text-gray-600 dark:text-gray-400"><?= $d ?></p></li>
         <?php endforeach; ?>
       </ol>
-      <p class="mt-8 text-sm text-gray-500 max-w-[60ch]">Free for your first year, no credit card. Members are expected to use the RARL affiliation as the second affiliation on at least one paper during their free year.</p>
+      <p class="mt-8 text-sm text-gray-500 max-w-[60ch]">Membership is free for the first year. Members are expected to use the RARL affiliation as the second affiliation on at least one paper during their free year.</p>
     </div>
   </div>
 </section>

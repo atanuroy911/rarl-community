@@ -148,6 +148,7 @@ adminWrap(function() use ($event, $rows, $all, $counts, $tab, $isPast, $eventId,
     <button type="button" class="rarl-btn" onclick="document.getElementById('add-dlg').showModal()"><i class="fa-solid fa-user-plus"></i> Add attendee</button>
     <button type="button" class="rarl-btn" data-copy="<?= ex($emails) ?>" <?= $emails ? '' : 'disabled' ?>><i class="fa-solid fa-copy"></i> Copy emails</button>
     <a href="certificates.php?for=<?= $eventId ?>" class="rarl-btn"><i class="fa-solid fa-award"></i> Certificates</a>
+    <?php if (eventIsPast($event)): ?><a href="event-thanks.php?event=<?= $eventId ?>" class="rarl-btn"><i class="fa-solid fa-envelope"></i> Thank-you email</a><?php endif; ?>
     <a href="event-registrations.php?event=<?= $eventId ?>&export=csv" class="rarl-btn"><i class="fa-solid fa-download"></i> CSV</a>
     <a href="events.php?share=<?= $eventId ?>" class="rarl-btn" title="Link, QR code and social sharing"><i class="fa-solid fa-arrow-up-from-bracket"></i> Share</a>
   </div>
@@ -228,7 +229,7 @@ adminWrap(function() use ($event, $rows, $all, $counts, $tab, $isPast, $eventId,
             <form method="POST" class="inline"><?= acsrfField() ?><input type="hidden" name="action" value="mark_no_show"><input type="hidden" name="reg_id" value="<?= $r['id'] ?>"><input type="hidden" name="event_id" value="<?= $eventId ?>"><input type="hidden" name="return_qs" value="<?= ex($qs) ?>">
               <button class="rarl-btn rarl-btn-sm">No-show</button></form>
             <?php elseif ($r['status'] === 'attended'): ?>
-              <?php if ($r['cert_pdf']): ?><a href="../uploads/certificates/<?= urlencode($r['cert_pdf']) ?>" target="_blank" class="rarl-btn rarl-btn-sm"><i class="fa-solid fa-trophy"></i> Certificate</a><?php endif; ?>
+              <?php if ($r['cert_pdf']): ?><a href="../uploads/certificates/<?= urlencode($r['cert_pdf']) ?>" target="_blank" class="rarl-btn rarl-btn-sm"><i class="fa-solid fa-award"></i> Certificate</a><?php endif; ?>
             <?php elseif ($r['status'] === 'no_show'): ?>
             <form method="POST" class="inline"><?= acsrfField() ?><input type="hidden" name="action" value="reset"><input type="hidden" name="reg_id" value="<?= $r['id'] ?>"><input type="hidden" name="event_id" value="<?= $eventId ?>"><input type="hidden" name="return_qs" value="<?= ex($qs) ?>">
               <button class="rarl-icon-btn" title="Undo — back to registered"><i class="fa-solid fa-rotate-left"></i></button></form>

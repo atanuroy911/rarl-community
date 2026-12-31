@@ -46,7 +46,7 @@ $upcoming = $evStmt->fetchAll();
 $feed  = rarlFeedItems($m['section_id'] ? (int)$m['section_id'] : null, true, 30);
 $kinds = array_count_values(array_column($feed, 'kind'));
 
-// Profile strength — what makes a complete RARL membership record (and a
+// Complete your profile: what makes a complete RARL membership record (and a
 // correct ID card). Deliberately no "post something" step: members don't post.
 $strength = [
     ['done' => !empty($m['avatar_path']), 'label' => 'Add a profile photo', 'sub' => 'Required for your member ID card', 'href' => 'profile.php#photo'],
@@ -54,7 +54,6 @@ $strength = [
     ['done' => (bool)(($m['research_interests'] ?? '') ?: ($m['research_areas'] ?? '')), 'label' => 'Add research interests', 'sub' => 'So RARL can send you relevant events', 'href' => 'profile.php'],
 ];
 $strengthDone = count(array_filter($strength, fn($c) => $c['done']));
-$strengthPct  = (int)round($strengthDone / count($strength) * 100);
 
 // Admin-controlled notice (Admin → Settings → Member portal).
 $notice = trim(setting('member_notice_text', ''));
@@ -62,8 +61,6 @@ $noticeTone = setting('member_notice_tone', 'info');
 $noticeLink = setting('member_notice_link', '');
 $noticeLinkLabel = setting('member_notice_link_label', '') ?: 'Learn more';
 
-$hour = (int)date('G');
-$greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 $h = fn($v) => ex($v);
 
 echo htmlHead('Home');
@@ -112,8 +109,7 @@ echo htmlHead('Home');
 
     <?php if ($strengthDone < count($strength)): ?>
     <section class="rarl-panel p-4">
-      <div class="flex items-center justify-between"><h2 class="text-sm font-bold text-gray-900 dark:text-white">Profile strength</h2><span class="text-xs font-semibold text-gray-500"><?= $strengthPct ?>%</span></div>
-      <div class="h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full mt-2 overflow-hidden" role="progressbar" aria-valuenow="<?= $strengthPct ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Profile strength"><div class="h-full bg-rarl-red rounded-full" style="width:<?= $strengthPct ?>%"></div></div>
+      <div class="flex items-center justify-between"><h2 class="text-sm font-bold text-gray-900 dark:text-white">Complete your profile</h2></div>
       <ul class="mt-3 space-y-1">
         <?php foreach ($strength as $c): if ($c['done']) continue; ?>
         <li><a href="<?= $c['href'] ?>" class="flex items-start gap-2.5 p-2 -mx-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/60">
@@ -154,8 +150,7 @@ echo htmlHead('Home');
     <?php endif; ?>
 
     <div class="rarl-panel px-5 py-4">
-      <p class="text-sm text-gray-500"><?= $greeting ?>, <span class="font-semibold text-gray-900 dark:text-white"><?= $h($firstName) ?></span></p>
-      <h2 id="feed-title" class="font-heading font-bold text-xl text-gray-900 dark:text-white mt-0.5">What's new from RARL</h2>
+      <h2 id="feed-title" class="font-heading font-bold text-xl text-gray-900 dark:text-white mt-0.5">RARL updates</h2>
       <div class="flex gap-2 mt-3 overflow-x-auto -mx-1 px-1 pb-1" role="tablist" aria-label="Filter updates">
         <?php foreach (['' => 'All', 'announcement' => 'Announcements', 'event' => 'Events', 'resource' => 'Resources', 'talk' => 'Slides', 'video' => 'Videos', 'publication' => 'Research', 'post' => 'Team updates', 'newsletter' => 'Newsletters'] as $k => $label):
           if ($k !== '' && empty($kinds[$k])) continue; ?>
@@ -170,7 +165,7 @@ echo htmlHead('Home');
       <div class="rarl-panel p-12 text-center"><i class="fa-regular fa-newspaper text-3xl text-gray-300"></i><p class="font-semibold text-gray-700 dark:text-gray-200 mt-3">Nothing new yet</p><p class="text-sm text-gray-500 mt-1">Announcements, events and learning material from RARL will appear here.</p></div>
       <?php endif; ?>
     </div>
-    <?php if ($feed): ?><p class="text-center text-sm text-gray-500 py-4">You're all caught up · <a href="community.php" class="font-semibold text-rarl-red hover:underline">See all updates</a></p><?php endif; ?>
+    <?php if ($feed): ?><p class="text-center text-sm text-gray-500 py-4"><a href="community.php" class="font-semibold text-rarl-red hover:underline">See all updates</a></p><?php endif; ?>
   </section>
 
   <!-- ── Right: coming up ──────────────────────────────── -->

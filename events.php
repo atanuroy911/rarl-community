@@ -463,7 +463,7 @@ echo htmlHead($guestView ? 'Your registration' : ($shared ? html_entity_decode($
           <button type="button" class="ev-btn ev-btn-quiet" data-share-url="<?= ex($link) ?>" data-share-title="<?= ex($e['title']) ?>" title="<?= $e['visibility'] === 'unlisted' ? 'Private link: only share it with people who should see this event' : 'Share' ?>" aria-label="Share event"><i class="fa-solid fa-arrow-up-from-bracket"></i><span class="hidden sm:inline" data-share-label>Share</span></button>
         </span>
       </div>
-      <?php if ($hasCerts && !$myCert): ?><p class="mt-5 text-sm text-gray-500">Took part? Your certificate was sent to your email. <a href="verify.php" class="underline underline-offset-4 decoration-gray-300 hover:text-gray-900 dark:hover:text-white">Check a certificate</a></p><?php endif; ?>
+      <?php if ($hasCerts && !$myCert): ?><p class="mt-5 text-sm text-gray-500">Certificates were sent to participants by email. <a href="verify.php" class="underline underline-offset-4 decoration-gray-300 hover:text-gray-900 dark:hover:text-white">Check a certificate</a></p><?php endif; ?>
     </aside>
 
     <div class="min-w-0 lg:col-start-1 space-y-14">

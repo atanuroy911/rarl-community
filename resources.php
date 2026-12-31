@@ -94,7 +94,6 @@ $head = fn(string $t, string $href = '', string $more = '') => '<div class="flex
     <ul class="grid sm:grid-cols-2 gap-x-10 border-t border-gray-200 dark:border-gray-800">
       <?php foreach ($categories as $c): ?>
       <li class="border-b border-gray-200 dark:border-gray-800"><a href="resources.php?cat=<?= urlencode($c['slug']) ?>" class="group flex items-center gap-4 py-5">
-        <span class="text-2xl w-9 text-center flex-shrink-0" aria-hidden="true"><?= $c['icon_emoji'] ?></span>
         <span class="flex-1 min-w-0"><span class="block font-semibold text-gray-900 dark:text-white group-hover:underline underline-offset-4"><?= ex($c['name']) ?></span><?php if ($c['description']): ?><span class="block text-sm text-gray-500 line-clamp-1"><?= ex($c['description']) ?></span><?php endif; ?></span>
         <span class="text-sm text-gray-500 whitespace-nowrap"><?= ($c['access_level'] ?? 'public') === 'member' ? '<i class="fa-solid fa-lock text-xs" title="Members only"></i> ' : '' ?><?= (int)$c['items'] ?: 'Soon' ?></span>
       </a></li>

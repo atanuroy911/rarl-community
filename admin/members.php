@@ -222,7 +222,7 @@ if (isset($_GET['panel'])) {
             <button class="rarl-btn rarl-btn-sm" <?= empty($m['avatar_path']) ? 'disabled title="Needs a profile photo"' : '' ?>><i class="fa-solid fa-rotate"></i> <?= empty($m['id_card_path']) ? 'Generate' : 'Regenerate' ?></button></form>
         </div>
         <div class="rounded-xl border border-gray-200 p-3">
-          <p class="text-xs text-gray-500"><i class="fa-solid fa-trophy"></i> Certificates</p>
+          <p class="text-xs text-gray-500"><i class="fa-solid fa-award"></i> Certificates</p>
           <p class="text-sm font-semibold mt-1"><?= $certCount ?> issued</p>
           <a href="certificates.php?q=<?= urlencode($m['email']) ?>" class="rarl-btn rarl-btn-sm mt-2">View</a>
         </div>
@@ -476,7 +476,7 @@ adminWrap(function() use ($members, $sections, $sectionName, $counts, $tab, $ft,
     if (!reviewing) { changed = true; close(); return; }
     const i = queue.indexOf(current);
     queue.splice(i, 1);
-    if (!queue.length) { rarlToast('All pending applications on this page reviewed 🎉', 'success'); close(); return; }
+    if (!queue.length) { rarlToast('All pending applications on this page reviewed', 'success'); close(); return; }
     open(queue[Math.min(i, queue.length - 1)]);
   }
   function wire() {

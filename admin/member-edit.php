@@ -246,7 +246,7 @@ adminWrap(function() use ($m, $errors, $plans, $sections, $displayName, $linkedE
   <div class="ml-auto flex gap-2">
     <a href="mailto:<?= ex($m['email']) ?>" class="rarl-btn"><i class="fa-solid fa-envelope"></i> Email</a>
     <?php if (!empty($m['id_card_path'])): ?><a href="../uploads/id-cards/<?= urlencode($m['id_card_path']) ?>" target="_blank" class="rarl-btn"><i class="fa-solid fa-id-card"></i> ID card</a><?php endif; ?>
-    <a href="certificates.php?q=<?= urlencode($m['email']) ?>" class="rarl-btn"><i class="fa-solid fa-trophy"></i> Certificates</a>
+    <a href="certificates.php?q=<?= urlencode($m['email']) ?>" class="rarl-btn"><i class="fa-solid fa-award"></i> Certificates</a>
   </div>
 </div>
 

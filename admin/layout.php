@@ -442,7 +442,7 @@ function htmlAdminHead(string $title): void {
       return links.concat([
         {label: "Certificate and ID card designs", href: "templates.php", icon: "fa-solid fa-pen-ruler", group: "Actions"},
         {label: "Membership certificates", href: "membership-certificates.php", icon: "fa-solid fa-certificate", group: "Actions"},
-        {label: "Make certificates", href: "certificates.php", icon: "fa-solid fa-trophy", group: "Actions"},
+        {label: "Make certificates", href: "certificates.php", icon: "fa-solid fa-award", group: "Actions"},
         {label: "Compose email", href: "compose-email.php", icon: "fa-solid fa-envelope-open-text", group: "Actions"},
         {label: "Open public site", href: "../index.php", icon: "fa-solid fa-earth-americas", group: "Actions"}
       ]);

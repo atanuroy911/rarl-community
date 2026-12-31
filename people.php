@@ -27,7 +27,7 @@ echo htmlHead('Our People', false, ['description' => 'Meet the leadership and re
 
 <div class="max-w-6xl mx-auto px-6 py-10">
   <?php if (empty($people)): ?>
-  <p class="text-center text-gray-400 text-sm py-12">No one has been added to the directory yet — check back soon.</p>
+  <p class="text-center text-gray-400 text-sm py-12">No one has been added to the directory yet.</p>
   <?php else: ?>
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
     <?php foreach ($people as $p): ?>

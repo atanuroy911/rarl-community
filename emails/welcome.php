@@ -19,17 +19,17 @@
 
     <?php else: ?>
     <p>Welcome to the <strong>Robotics & Automation Research Lab (RARL)</strong> community platform!</p>
-    <p>We are thrilled to have you join our global network of researchers, labs, and students.</p>
+    <p>We are pleased to welcome you to our network of researchers, labs and students.</p>
 
     <div style="text-align: center; margin: 30px 0;">
       <a href="<?= SITE_URL ?>/dashboard.php" style="background: <?= BRAND_INK ?>; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Open your member portal</a>
     </div>
 
-    <p><strong>What's next?</strong></p>
+    <p><strong>Your membership</strong></p>
     <ol>
       <li><strong>Stay up to date:</strong> Your member Home shows every RARL announcement, opportunity, event and new learning resource in one feed.</li>
-      <li><strong>Access Resources:</strong> Log in to the platform to explore slides, recordings and courses.</li>
-      <li><strong>Earn Certificates:</strong> Attend our upcoming workshops and webinars to automatically receive verifiable PDF certificates.</li>
+      <li><strong>Resources:</strong> Log in to the platform to explore slides, recordings and courses.</li>
+      <li><strong>Certificates:</strong> Attend our upcoming workshops and webinars to automatically receive verifiable PDF certificates.</li>
     </ol>
     <?php endif; ?>
     

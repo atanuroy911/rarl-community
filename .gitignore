@@ -13,6 +13,7 @@ uploads/people/*
 uploads/popups/*
 uploads/slides/
 uploads/events/
+uploads/backups/
 !uploads/avatars/.gitkeep
 !uploads/certificates/.gitkeep
 !uploads/templates/.gitkeep

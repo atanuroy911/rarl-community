@@ -56,7 +56,7 @@ echo htmlHead('Partner With Us', false, ['description' => 'Partner with the Robo
   <div class="rounded-2xl p-10 mb-10 text-center" style="background:#2e2b28">
     <span class="inline-flex items-center gap-2 bg-red-900/30 border border-red-700/40 text-red-300 text-xs font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-4"><i class="fa-solid fa-gift"></i> Free Membership</span>
     <h2 class="font-heading font-black text-2xl md:text-3xl text-white mb-3">RARL membership is free and open to all researchers and labs</h2>
-    <p class="text-white/60 text-sm max-w-lg mx-auto mb-6">No tiers, no pricing — just join and get full access to the community, learning resources, and certificates.</p>
+    <p class="text-white/60 text-sm max-w-lg mx-auto mb-6">Members have full access to events, resources and certificates.</p>
     <a href="register.php" class="inline-flex items-center gap-2 px-7 py-3.5 bg-rarl-red hover:bg-rarl-dark text-white font-bold rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition text-sm">
       Join here →
     </a>
@@ -66,7 +66,7 @@ echo htmlHead('Partner With Us', false, ['description' => 'Partner with the Robo
   <?php if (!empty($set['partner_contact_email'])): ?>
   <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center mb-10">
     <h3 class="font-heading font-bold text-lg text-gray-900 dark:text-white mb-2">Interested in partnering with RARL as an organization?</h3>
-    <p class="text-gray-500 dark:text-gray-400 text-sm max-w-lg mx-auto mb-5">If your institution or company wants to explore a partnership with RARL, get in touch — no fees or tiers, just a conversation.</p>
+    <p class="text-gray-500 dark:text-gray-400 text-sm max-w-lg mx-auto mb-5">If your institution or company wants to explore a partnership with RARL, please contact us.</p>
     <a href="mailto:<?= ex($set['partner_contact_email']) ?>?subject=<?= urlencode('RARL Partnership Inquiry') ?>"
       class="inline-flex items-center gap-1.5 text-sm font-semibold text-rarl-red hover:underline">Contact <?= ex($set['partner_contact_name'] ?? 'Us') ?> →</a>
   </div>

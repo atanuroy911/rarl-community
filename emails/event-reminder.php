@@ -25,7 +25,7 @@ $isToday = $when === 'today';
       <?php endif; ?>
     </div>
     <p style="font-size:13px; color:#666;"><?php if (empty($event['online_url'])): ?>At the venue, open the event in the RARL app and show your check-in pass; your certificate is issued as soon as you're scanned. <?php endif; ?>
-      <a href="<?= htmlspecialchars($icsUrl) ?>" style="color: <?= BRAND_RED ?>;">Add to calendar</a> · <a href="<?= htmlspecialchars($eventUrl) ?>" style="color: <?= BRAND_RED ?>;">Can't make it? Cancel your place</a></p>
+      <a href="<?= htmlspecialchars($icsUrl) ?>" style="color: <?= BRAND_RED ?>;">Add to calendar</a> · <a href="<?= htmlspecialchars($eventUrl) ?>" style="color: <?= BRAND_RED ?>;">Cancel your registration</a></p>
   </div>
   <div style="text-align: center; font-size: 12px; color: #999; margin-top: 20px;">&copy; <?= date('Y') ?> Robotics &amp; Automation Research Lab (RARL)</div>
 </div>

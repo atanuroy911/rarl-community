@@ -80,16 +80,20 @@ function fastNavHtml(string $base = ''): string {
 }
 
 // ── PDO Singleton ──────────────────────────────────────────
+/** A new connection; throws when the database can't be reached. Pages use db(). */
+function dbConnect(): PDO {
+    return new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+}
+
 function db(): PDO {
     static $pdo = null;
     if ($pdo === null) {
-        $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
         try {
-            $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
+            $pdo = dbConnect();
         } catch (PDOException $e) {
             error_log('DB Error: ' . $e->getMessage());
             die('Database connection error. Please try again later.');
@@ -307,28 +311,28 @@ function issueCertificateForAttendance(PDO $pdo, array $event, array $member, ?s
  */
 function certEmailCopy(?string $type): array {
     $c = [
-        'webinar'     => ['Webinar certificate', 'Thank you for joining us!',
-            'Thank you for attending {event} on {date}. We hope the talk gave you fresh ideas to take into your own research and work. Your Certificate of Participation is ready.',
+        'webinar'     => ['Webinar certificate', 'Thank you for your participation',
+            'Thank you for attending {event} on {date}. We hope the talk is useful to your research and work. Your Certificate of Participation is ready.',
             'Recordings of our webinars are posted on the RARL portal, so you can revisit the session anytime.'],
-        'seminar'     => ['Seminar certificate', 'Thank you for being part of the conversation',
-            'Thank you for attending {event} on {date}. Your questions and engagement make these sessions worthwhile. Your Certificate of Participation is ready.',
-            'Keep an eye on the RARL portal for upcoming talks.'],
-        'workshop'    => ['Workshop certificate', 'Well done on completing the workshop!',
-            "Thank you for taking part in {event} on {date}. Hands-on learning takes real effort, and we're glad you put it in. Your certificate is ready.",
+        'seminar'     => ['Seminar certificate', 'Thank you for your participation',
+            'Thank you for attending {event} on {date}. We appreciate your contribution to the discussion. Your Certificate of Participation is ready.',
+            'Upcoming talks are listed on the RARL portal.'],
+        'workshop'    => ['Workshop certificate', 'Workshop completed',
+            "Thank you for taking part in {event} on {date}. We appreciate the work you put into the practical sessions. Your certificate is ready.",
             'Workshop materials and related resources are available in the RARL Resources.'],
-        'conference'  => ['Conference certificate', 'Thank you for joining the conference',
-            'Thank you for participating in {event} on {date}. It was great to have you with the RARL community. Your Certificate of Participation is ready.',
+        'conference'  => ['Conference certificate', 'Thank you for your participation',
+            'Thank you for participating in {event} on {date}. We appreciate your contribution. Your Certificate of Participation is ready.',
             'Published papers and session recordings will be shared on the RARL portal.'],
-        'hackathon'   => ['Hackathon certificate', 'Thank you for building with us!',
-            'Thank you for taking on {event} on {date}. Your creativity, teamwork and long hours made the event what it was. Your certificate is ready.',
-            'We would love to see where your project goes next.'],
-        'competition' => ['Competition certificate', 'Thank you for competing!',
-            'Thank you for competing in {event} on {date}. Taking part takes courage and skill, and you showed both. Your certificate is ready.',
-            'Watch the RARL portal for the next challenge.'],
+        'hackathon'   => ['Hackathon certificate', 'Thank you for your participation',
+            'Thank you for taking part in {event} on {date}. We appreciate the work behind your project. Your certificate is ready.',
+            'We would be glad to hear how your project develops.'],
+        'competition' => ['Competition certificate', 'Thank you for your participation',
+            'Thank you for competing in {event} on {date}. We appreciate the work behind your entry. Your certificate is ready.',
+            'Future competitions are announced on the RARL portal.'],
         'volunteer'   => ['Certificate of appreciation', 'Thank you for your time and help',
-            'Thank you for volunteering with {event} on {date}. Events like this only happen because of people like you. Please accept this certificate with our sincere appreciation.',
+            'Thank you for volunteering with {event} on {date}. Please accept this certificate with our sincere appreciation.',
             'We hope to work with you again soon.'],
-    ][$type ?? ''] ?? ['Your certificate', 'Thank you for taking part!',
+    ][$type ?? ''] ?? ['Your certificate', 'Thank you for your participation',
             'Thank you for participating in {event} on {date}. Your certificate is ready.',
             'Stay connected with RARL for upcoming events and opportunities.'];
     return ['eyebrow' => $c[0], 'headline' => $c[1], 'message' => $c[2], 'closing' => $c[3], 'subject' => certEmailSubject($type, '{event}')];
@@ -1271,6 +1275,8 @@ require_once __DIR__ . '/premade-templates.php';
 require_once __DIR__ . '/standing.php';
 require_once __DIR__ . '/libs/SlideDecks.php';
 require_once __DIR__ . '/libs/Speakers.php';
+require_once __DIR__ . '/libs/EventThanks.php';
+require_once __DIR__ . '/libs/Backup.php';
 require_once __DIR__ . '/libs/DuplicateCheck.php';
 require_once __DIR__ . '/libs/Secrets.php';
 require_once __DIR__ . '/libs/BlogShare.php';
@@ -3114,7 +3120,7 @@ function renderFeedItem(array $it): string {
                  . ($r['speaker_name'] ? '<p class="text-sm text-gray-600 dark:text-gray-400"><i class="fa-solid fa-microphone"></i> ' . $h($r['speaker_name']) . '</p>' : '')
                  . ($r['description'] ? '<p class="text-[15px] text-gray-700 dark:text-gray-300 mt-2 line-clamp-3">' . $h(strip_tags((string)$r['description'])) . '</p>' : '')
                  . $cover
-                 . '<a href="' . $h(eventUrl($r, false)) . '" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-rarl-red hover:text-rarl-red">' . ($past && $r['recording_url'] ? 'Watch recording' : ($past ? 'View event' : 'Details &amp; RSVP')) . '</a></article>';
+                 . '<a href="' . $h(eventUrl($r, false)) . '" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-rarl-red hover:text-rarl-red">' . ($past && $r['recording_url'] ? 'Watch recording' : ($past ? 'View event' : 'Details &amp; registration')) . '</a></article>';
         case 'resource':
             $icon = ['youtube_playlist' => 'fa-brands fa-youtube', 'youtube_video' => 'fa-brands fa-youtube', 'article' => 'fa-solid fa-file-lines', 'book' => 'fa-solid fa-book', 'tool' => 'fa-solid fa-screwdriver-wrench', 'course' => 'fa-solid fa-graduation-cap'][$r['type']] ?? 'fa-solid fa-link';
             return '<article class="' . $card . '">' . $head('fa-graduation-cap', 'New resource')

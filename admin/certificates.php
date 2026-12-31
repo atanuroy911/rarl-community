@@ -517,7 +517,7 @@ adminWrap(function() use ($events, $certificates, $templates, $filterEvent, $fil
 <section id="view-history">
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
   <?php foreach ([
-      ['Total issued', (int)$stats['total'], 'fa-trophy', 'text-gray-900', ''],
+      ['Total issued', (int)$stats['total'], 'fa-award', 'text-gray-900', ''],
       ['Emailed', (int)$stats['emailed'], 'fa-envelope-circle-check', 'text-green-600', 'emailed'],
       ['Not sent yet', (int)$stats['unsent'], 'fa-clock', 'text-amber-600', 'unsent'],
       ['This month', (int)$stats['month'], 'fa-calendar-check', 'text-gray-900', ''],
@@ -589,7 +589,7 @@ adminWrap(function() use ($events, $certificates, $templates, $filterEvent, $fil
           <tbody class="divide-y divide-gray-100">
             <?php if (empty($certificates)): ?>
             <tr><td colspan="7" class="py-14 text-center">
-              <div class="w-12 h-12 mx-auto rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-xl mb-2"><i class="fa-solid fa-trophy"></i></div>
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-xl mb-2"><i class="fa-solid fa-award"></i></div>
               <p class="text-sm text-gray-500"><?= $search || $filterEvent || $filterStatus ? 'No certificates match these filters.' : 'No certificates yet. <a href="certificates.php" class="font-semibold text-rarl-red hover:underline">Make the first ones</a>' ?></p>
             </td></tr>
             <?php endif; ?>

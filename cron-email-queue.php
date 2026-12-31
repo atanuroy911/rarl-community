@@ -22,4 +22,5 @@ while (time() < $deadline) {
     $total['sent'] += $r['sent']; $total['failed'] += $r['failed'];
     if ($r['sent'] + $r['failed'] === 0) break;
 }
+backupNightly();
 echo date('c') . " reminders={$reminders} certs_updated={$regen} sent={$total['sent']} failed={$total['failed']}\n";

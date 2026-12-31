@@ -30,6 +30,8 @@ $nextEvents = [];
 try { $nextEvents = $pdo->query("SELECT e.id, e.title, e.event_date, e.event_time, e.capacity, " . eventTakenSql('e') . " regs
     FROM events e WHERE e.is_active=1 AND e.event_date >= CURDATE() ORDER BY e.event_date LIMIT 3")->fetchAll(); } catch (Throwable $e) {}
 
+$thank = thanksDue(); $backupBad = backupTrouble();
+
 // Signups per week, last 12 weeks (oldest first, zero-filled).
 $weeks = [];
 for ($i = 11; $i >= 0; $i--) { $start = strtotime("monday this week -{$i} week"); $weeks[date('Y-m-d', $start)] = 0; }
@@ -40,11 +42,13 @@ try {
 } catch (Throwable $e) {}
 $recent = $pdo->query("SELECT id, full_name, lab_name, type, status, avatar_path, created_at FROM members WHERE " . REAL_MEMBER_SQL . " ORDER BY created_at DESC LIMIT 6")->fetchAll();
 
-adminWrap(function() use ($s, $certCount, $unsentCerts, $failedMail, $noPhoto, $expiring, $chairless, $pending, $needAttendance, $nextEvents, $weeks, $recent) {
+adminWrap(function() use ($s, $certCount, $unsentCerts, $failedMail, $noPhoto, $expiring, $chairless, $pending, $needAttendance, $nextEvents, $weeks, $recent, $thank, $backupBad) {
     adminFlash();
     $name = fn($m) => ($m['type'] === 'lab' ? $m['lab_name'] : $m['full_name']) ?: ($m['email'] ?? '—');
     $todos = array_filter([
         $s['pending'] ? ['members.php?tab=pending&sort=oldest&review=1', 'fa-user-clock', 'amber', (int)$s['pending'] . ' application' . ($s['pending'] == 1 ? '' : 's') . ' waiting for approval', 'Review them one by one with keyboard shortcuts', 'Review'] : null,
+        $backupBad ? ['backup.php', 'fa-triangle-exclamation', 'red', 'The nightly backup is not working', $backupBad, 'Look'] : null,
+        ...array_map(fn($e) => ['event-thanks.php?event=' . $e['id'], 'fa-envelope', 'indigo', 'Send the thank-you email for “' . html_entity_decode($e['title'], ENT_QUOTES) . '”', 'One email with the slides and recording', 'Open'], $thank),
         $failedMail ? ['email-queue.php?status=failed', 'fa-triangle-exclamation', 'red', $failedMail . ' email' . ($failedMail == 1 ? '' : 's') . ' failed to send', 'Check the error and retry', 'Fix'] : null,
         $unsentCerts ? ['certificates.php?status=unsent', 'fa-paper-plane', 'blue', $unsentCerts . ' certificate' . ($unsentCerts == 1 ? ' has' : 's have') . ' not been emailed', 'Select them and send in one go', 'Send'] : null,
         ...array_map(fn($e) => ['event-registrations.php?event=' . $e['id'], 'fa-clipboard-check', 'indigo', 'Mark attendance for “' . $e['title'] . '”', $e['open_regs'] . ' registrations still open since ' . date('d M', strtotime($e['event_date'])), 'Open'], $needAttendance),
@@ -55,12 +59,11 @@ adminWrap(function() use ($s, $certCount, $unsentCerts, $failedMail, $noPhoto, $
     $tones = ['amber' => 'bg-amber-100 text-amber-700', 'red' => 'bg-red-100 text-red-700', 'blue' => 'bg-blue-100 text-blue-700', 'indigo' => 'bg-indigo-100 text-indigo-700', 'gray' => 'bg-gray-100 text-gray-600'];
     $growth = (int)$s['prev30'] ? round(((int)$s['new30'] - (int)$s['prev30']) / (int)$s['prev30'] * 100) : null;
     $max = max(1, max($weeks));
-    $hour = (int)date('G');
 ?>
 <section class="ad-hello">
   <div class="ad-hello-top">
-    <div><h1><?= $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening') ?></h1>
-      <p><?= $todos ? count($todos) . (count($todos) === 1 ? ' thing needs' : ' things need') . ' your attention.' : 'You are all caught up.' ?></p></div>
+    <div><h1>Dashboard</h1>
+      <p><?= $todos ? count($todos) . (count($todos) === 1 ? ' thing needs' : ' things need') . ' your attention.' : 'Nothing needs your attention.' ?></p></div>
     <div class="ad-hello-acts">
       <a href="talks.php"><i class="fa-solid fa-file-arrow-up"></i> Add slides</a>
       <a href="events.php#new"><i class="fa-solid fa-calendar-plus"></i> New event</a>

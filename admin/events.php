@@ -190,6 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
         $pdo->prepare("DELETE FROM event_registrations WHERE event_id=?")->execute([$id]);
         $pdo->prepare("DELETE FROM event_guest_registrations WHERE event_id=?")->execute([$id]);
         eventPhotosDelete($id);
+        $pdo->prepare('DELETE FROM event_thanks WHERE event_id = ?')->execute([$id]);
         $pdo->prepare("DELETE FROM events WHERE id=?")->execute([$id]);
         $_SESSION['flash'] = ['type'=>'success','msg'=>'Event deleted. Its link no longer works.'];
     }
@@ -200,7 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCsrfOk()) {
             $inClause = implode(',', $ids);
             if ($bulkOp === 'activate')   $pdo->exec("UPDATE events SET is_active = 1 WHERE id IN ({$inClause})");
             if ($bulkOp === 'deactivate') $pdo->exec("UPDATE events SET is_active = 0 WHERE id IN ({$inClause})");
-            if ($bulkOp === 'delete') { foreach ($ids as $x) eventPhotosDelete((int)$x); $pdo->exec("DELETE FROM event_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM event_guest_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM events WHERE id IN ({$inClause})"); }
+            if ($bulkOp === 'delete') { foreach ($ids as $x) eventPhotosDelete((int)$x); $pdo->exec("DELETE FROM event_thanks WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM event_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM event_guest_registrations WHERE event_id IN ({$inClause})"); $pdo->exec("DELETE FROM events WHERE id IN ({$inClause})"); }
             $_SESSION['flash'] = ['type'=>'success','msg'=>count($ids) . ' event(s) updated.'];
         } else {
             $_SESSION['flash'] = ['type'=>'error','msg'=>'Select at least one event first.'];
@@ -330,7 +331,7 @@ adminWrap(function() use ($events, $all, $counts, $tab, $q, $editId, $shareId, $
       <div>
         <div class="flex items-center justify-between text-xs mb-1">
           <span class="text-gray-600"><strong class="text-gray-900"><?= (int)$e['reg_count'] ?></strong><?= $e['capacity'] ? ' / ' . (int)$e['capacity'] : '' ?> registered<?= $isPast ? ' · <strong class="text-gray-900">' . (int)$e['attended_count'] . '</strong> attended' : '' ?></span>
-          <span class="text-gray-400"><i class="fa-solid fa-trophy"></i> <?= (int)$e['cert_count'] ?></span>
+          <span class="text-gray-400"><i class="fa-solid fa-award"></i> <?= (int)$e['cert_count'] ?></span>
         </div>
         <div class="h-1.5 rounded-full bg-gray-100 overflow-hidden"><div class="h-full <?= $pct !== null && $pct >= 90 ? 'bg-amber-500' : 'bg-rarl-red' ?>" style="width:<?= $pct ?? ($e['reg_count'] ? 100 : 0) ?>%;opacity:<?= $pct === null ? .35 : 1 ?>"></div></div>
       </div>

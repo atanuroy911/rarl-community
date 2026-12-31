@@ -190,8 +190,8 @@ function sendEventReminders(): int {
 
 /**
  * Background jobs, at most every 10 minutes, run after the response has been
- * sent (so no visitor waits): event reminders, then a small slice of the
- * email queue. Works without cron; cron-email-queue.php runs them too.
+ * sent (so no visitor waits): event reminders, a small slice of the email
+ * queue, then the nightly database copy. Works without cron; cron-email-queue.php runs them too.
  */
 function scheduleBackgroundJobs(): void {
     static $registered = false;
@@ -208,6 +208,7 @@ function scheduleBackgroundJobs(): void {
             sendEventReminders();
             if (function_exists('processEmailQueue') && emailQueueReady()) processEmailQueue(10, 20);
             if (function_exists('membershipCertAutoRegen') && membershipCertAutoRegen()) regenerateOutdatedMembershipCerts(15, 20);
+            backupNightly();
         } catch (Throwable $e) { error_log('background jobs: ' . $e->getMessage()); }
     });
 }

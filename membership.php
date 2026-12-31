@@ -126,8 +126,8 @@ echo htmlHead('My Membership');
             'warned_1' => ['Reminder sent', 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', 'Reach ' . $rules['target'] . ' points by ' . $deadline . ' to keep your membership active.'],
             'warned_2' => ['Final reminder', 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', 'Reach ' . $rules['target'] . ' points by ' . $deadline . ', or your membership, ID card and membership certificate may be paused.'],
             'lapsed'   => ['Paused', 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', 'Your membership is paused. Contact the RARL team to reactivate it.'],
-            default    => $standing['meets'] ? ['Good standing', 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300', 'Thanks for taking part. Keep it up to stay an active member.']
-                                             : ['Below target', 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', 'Earn ' . ($rules['target'] - $standing['points']) . ' more point' . ($rules['target'] - $standing['points'] === 1 ? '' : 's') . ' to stay in good standing.'],
+            default    => $standing['meets'] ? ['Good standing', 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300', 'You meet the activity requirement for membership.']
+                                             : ['Below target', 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', 'You need ' . ($rules['target'] - $standing['points']) . ' more point' . ($rules['target'] - $standing['points'] === 1 ? '' : 's') . ' to stay in good standing.'],
         };
         if ($standing['standing_exempt']) $state = ['Good standing', 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300', 'Your membership is kept active by the RARL team.'];
         $ways = [
@@ -194,7 +194,7 @@ echo htmlHead('My Membership');
           <a href="verify.php" class="text-xs font-semibold text-gray-500 hover:text-rarl-red">How verification works</a>
         </div>
         <?php if (!$certificates): ?>
-        <div class="p-10 text-center"><i class="fa-solid fa-award text-3xl text-gray-300"></i><p class="font-semibold text-gray-700 dark:text-gray-200 mt-3">No certificates yet</p><p class="text-sm text-gray-500 mt-1">Attend a RARL event to earn one. It's emailed to you and kept here.</p><a href="events.php" class="inline-flex mt-4 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:border-rarl-red hover:text-rarl-red">Browse events</a></div>
+        <div class="p-10 text-center"><i class="fa-solid fa-award text-3xl text-gray-300"></i><p class="font-semibold text-gray-700 dark:text-gray-200 mt-3">No certificates yet</p><p class="text-sm text-gray-500 mt-1">Certificates from RARL events are emailed to you and kept here.</p><a href="events.php" class="inline-flex mt-4 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:border-rarl-red hover:text-rarl-red">Browse events</a></div>
         <?php endif; ?>
         <ul class="divide-y divide-gray-100 dark:divide-gray-800">
           <?php foreach ($certificates as $cert): $isMembership = ($cert['cert_type'] ?? '') === 'membership';

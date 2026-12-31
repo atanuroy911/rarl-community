@@ -29,7 +29,7 @@ $btn = 'background:' . BRAND_RED . '; color:#ffffff; padding:12px 24px; text-dec
     </div>
     <p style="font-size:13px; color:#666;">
       <?php if (!empty($event['event_date'])): ?><a href="<?= htmlspecialchars($icsUrl) ?>" style="color: <?= BRAND_RED ?>;">Add to calendar</a> · <?php endif; ?>
-      <a href="<?= htmlspecialchars($manageUrl) ?>" style="color: <?= BRAND_RED ?>;">Can't make it? Cancel your place</a>
+      <a href="<?= htmlspecialchars($manageUrl) ?>" style="color: <?= BRAND_RED ?>;">Cancel your registration</a>
     </p>
     <?php if (empty($guest['member_id'])): ?>
     <p style="font-size:13px; color:#666; border-top:1px solid #eee; padding-top:14px; margin-top:18px;">Not a RARL member yet? Membership is free: certificates in one place, member events and a verified ID card. <a href="<?= htmlspecialchars(rtrim(SITE_URL, '/') . '/register.php') ?>" style="color: <?= BRAND_RED ?>;">Join RARL</a></p>

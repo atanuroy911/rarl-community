@@ -72,8 +72,8 @@ $tones = ['blue' => 'bg-blue-50 border-blue-200 text-blue-900 dark:bg-blue-900/2
   <!-- Form -->
   <section class="w-full max-w-md px-5 pt-14 md:pt-20 pb-16">
     <div class="w-full max-w-[400px]">
-      <h1 class="font-heading font-black text-3xl tracking-tight text-gray-900 dark:text-white">Welcome back</h1>
-      <p class="text-gray-500 mt-1 mb-7">Sign in to your RARL membership.</p>
+      <h1 class="font-heading font-black text-3xl tracking-tight text-gray-900 dark:text-white">Sign in</h1>
+      <p class="text-gray-500 mt-1 mb-7">Use your RARL membership account.</p>
 
       <?php if (!empty($_GET['logged_out'])): ?>
       <div class="mb-5 flex items-center gap-3 p-3.5 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900 text-green-800 dark:text-green-200 text-sm" role="status"><i class="fa-solid fa-circle-check"></i> You've signed out. See you soon.</div>

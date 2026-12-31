@@ -1,54 +1,13 @@
 <?php
 /**
  * RARL Admin — Backup.
- * Self-contained: downloads the whole database as a gzipped .sql file
+ * Downloads the whole database as a gzipped .sql file
  * (restore with phpMyAdmin → Import, or `mysql db < file.sql`) and the
  * uploaded files (photos, certificates, designs, CVs…) as a .zip.
- * Works on its own, without the schema/migration code.
+ * Also shows the copies the site makes every night (libs/Backup.php).
  */
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/layout.php';
-
-const BACKUP_ROWS_PER_INSERT = 200;
-
-/** Writes a full SQL dump of the current database to $path (gzip). Returns [tables, rows]. */
-function backupDatabase(PDO $pdo, string $path): array {
-    $gz = gzopen($path, 'wb6');
-    if (!$gz) throw new RuntimeException('Could not create a temporary file for the backup.');
-    $dbName = $pdo->query('SELECT DATABASE()')->fetchColumn();
-    $server = $pdo->query('SELECT VERSION()')->fetchColumn();
-    gzwrite($gz, "-- RARL Community database backup\n-- Database: {$dbName}\n-- Server: {$server}\n-- Created: " . date('c') . "\n"
-        . "-- Restore: phpMyAdmin → Import this file (gzip is fine), or: gunzip -c file.sql.gz | mysql dbname\n\n"
-        . "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\nSET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\nSET time_zone = '+00:00';\n\n");
-    $pdo->exec("SET time_zone = '+00:00'"); // timestamps are written exactly as stored
-
-    $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);
-    $totalRows = 0;
-    foreach ($tables as $t) {
-        $create = $pdo->query("SHOW CREATE TABLE `{$t}`")->fetch(PDO::FETCH_NUM)[1];
-        gzwrite($gz, "-- ----------------------------------------\n-- Table `{$t}`\n-- ----------------------------------------\n"
-            . "DROP TABLE IF EXISTS `{$t}`;\n{$create};\n\n");
-        // Unbuffered, so big tables never have to fit in memory.
-        $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
-        $st = $pdo->query("SELECT * FROM `{$t}`");
-        $batch = []; $cols = null;
-        while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
-            $cols ??= '`' . implode('`, `', array_keys($row)) . '`';
-            $batch[] = '(' . implode(', ', array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row)) . ')';
-            if (count($batch) >= BACKUP_ROWS_PER_INSERT) {
-                gzwrite($gz, "INSERT INTO `{$t}` ({$cols}) VALUES\n" . implode(",\n", $batch) . ";\n");
-                $totalRows += count($batch); $batch = [];
-            }
-        }
-        $st->closeCursor();
-        $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
-        if ($batch) { gzwrite($gz, "INSERT INTO `{$t}` ({$cols}) VALUES\n" . implode(",\n", $batch) . ";\n"); $totalRows += count($batch); }
-        gzwrite($gz, "\n");
-    }
-    gzwrite($gz, "SET FOREIGN_KEY_CHECKS = 1;\n-- End of backup\n");
-    gzclose($gz);
-    return [count($tables), $totalRows];
-}
 
 /** Zips the uploads folder to $path. Returns the number of files. */
 function backupUploads(string $path): int {
@@ -60,7 +19,7 @@ function backupUploads(string $path): int {
     $n = 0;
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $file) {
-        if (!$file->isFile()) continue;
+        if (!$file->isFile() || str_contains(str_replace('\\', '/', $file->getPathname()), '/uploads/backups/')) continue;
         $rel = 'uploads/' . str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
         $zip->addFile($file->getPathname(), $rel);
         $zip->setCompressionName($rel, preg_match('/\.(jpe?g|png|webp|gif|pdf|zip|gz)$/i', $rel) ? ZipArchive::CM_STORE : ZipArchive::CM_DEFLATE);
@@ -81,7 +40,18 @@ function backupSend(string $file, string $name, string $type): void {
     readfile($file);
 }
 
+if (is_string($_GET['copy'] ?? null)) {
+    if (!in_array($_GET['copy'], array_column(backupList(), 'name'), true)) { http_response_code(404); exit('That copy is no longer kept.'); }
+    session_write_close(); @set_time_limit(0);
+    settingSet('last_backup_db', date('c') . ' (nightly copy)');
+    backupSend(backupDir() . '/' . $_GET['copy'], preg_replace('/-[a-f0-9]{16}(?=\.sql)/', '', 'rarl-' . $_GET['copy']), 'application/gzip'); exit;
+}
 $error = null;
+if (($_POST['what'] ?? '') === 'now' && adminCsrfOk()) {
+    $ok = backupRun();
+    $_SESSION['flash'] = $ok ? ['type' => 'success', 'msg' => 'Backed up. The copy is on the server.'] : ['type' => 'error', 'msg' => 'The backup failed: ' . backupState()['error']];
+    header('Location: backup.php'); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!adminCsrfOk()) {
         $error = 'Your session expired. Reload the page and try again.';
@@ -123,13 +93,15 @@ $tableCount = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES W
 $uploadsBytes = 0; $uploadsFiles = 0;
 if ($root = realpath(UPLOADS_PATH)) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $f) {
-        if ($f->isFile()) { $uploadsBytes += $f->getSize(); $uploadsFiles++; }
+        if ($f->isFile() && !str_contains(str_replace("\\", "/", $f->getPathname()), "/uploads/backups/")) { $uploadsBytes += $f->getSize(); $uploadsFiles++; }
     }
 }
 $lastDb = setting('last_backup_db', '');
 $lastFiles = setting('last_backup_files', '');
 
 adminWrap(function () use ($error, $dbKb, $tableCount, $uploadsBytes, $uploadsFiles, $lastDb, $lastFiles) {
+    adminFlash();
+    $copies = backupList(); $trouble = backupTrouble(); $state = backupState();
     $size = fn($kb) => $kb > 1024 ? number_format($kb / 1024, 1) . ' MB' : max(1, $kb) . ' KB';
     $when = function (string $s) {
         if ($s === '') return 'Never from this page';
@@ -140,11 +112,26 @@ adminWrap(function () use ($error, $dbKb, $tableCount, $uploadsBytes, $uploadsFi
 <div class="rarl-page-head">
   <div>
     <h1>Backup</h1>
-    <p>Download a full copy of the site's data. Keep it somewhere safe, such as your computer or cloud drive, especially before big changes.</p>
+    <p>The site copies its database every night. Download a copy to your computer now and then too, in case the server itself is lost.</p>
   </div>
 </div>
 
 <?php if ($error): ?><div class="rarl-card p-4 mb-5 border-red-200 bg-red-50 text-sm text-red-700"><i class="fa-solid fa-triangle-exclamation"></i> <?= ex($error) ?></div><?php endif; ?>
+
+<section class="rarl-card p-5 mb-5">
+  <div class="flex flex-wrap items-center gap-4">
+    <span class="w-11 h-11 rounded-full flex items-center justify-center <?= $trouble ? 'bg-red-100 text-red-700' : ($copies ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600') ?>"><i class="fa-solid <?= $trouble ? 'fa-triangle-exclamation' : ($copies ? 'fa-check' : 'fa-moon') ?>"></i></span>
+    <div class="flex-1 min-w-0 basis-56"><h2 class="font-semibold text-gray-900"><?= $trouble ? 'The nightly backup needs attention' : 'Nightly backup' ?></h2>
+      <p class="text-sm text-gray-600"><?= $trouble ? ex($trouble) . ' It tries again every hour.' : ($copies ? 'Last copy ' . ex(date('j M Y, H:i', $copies[0]['time'])) . '. The last ' . BACKUP_KEEP . ' nights are kept.' : 'The first copy is made tonight.') ?></p></div>
+    <form method="POST"><?= acsrfField() ?><input type="hidden" name="what" value="now"><button class="rarl-btn"><i class="fa-solid fa-rotate"></i> Back up now</button></form>
+  </div>
+  <?php if ($copies): ?>
+  <details class="mt-4"><summary class="text-sm font-semibold cursor-pointer py-1">Copies on the server (<?= count($copies) ?>)</summary>
+    <ul class="mt-2 divide-y divide-gray-100">
+      <?php foreach ($copies as $c): ?><li class="flex items-center justify-between gap-3 py-2 text-sm"><span><?= ex(date('D j M Y, H:i', $c['time'])) ?> <span class="text-gray-500"><?= $size((int)round($c['size'] / 1024)) ?></span></span><a class="rarl-btn rarl-btn-sm" data-no-fast href="backup.php?copy=<?= ex(rawurlencode($c['name'])) ?>"><i class="fa-solid fa-download"></i> Download</a></li><?php endforeach; ?>
+    </ul></details>
+  <?php endif; ?>
+</section>
 
 <div class="grid md:grid-cols-2 gap-5">
   <section class="rarl-card p-5 flex flex-col">

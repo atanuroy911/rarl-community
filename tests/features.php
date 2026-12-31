@@ -105,6 +105,45 @@ $ok('a photo is saved in two sizes', eventPhotoAdd(1, $f) > 0 && ($p = eventPhot
 file_put_contents($f, '<?php echo 1;'); $ok('something else is refused', eventPhotoAdd(1, $f) === null && count(eventPhotos(1)) === 1);
 eventPhotosDelete(1); $ok('and removed with its files', !eventPhotos(1) && !is_file(UPLOADS_PATH . '/events/' . $p['file'])); unlink($f);
 
+echo "Nightly backup\n";
+$dir = backupDir(); $had = array_column(backupList(), 'name'); $was = setting('backup_nightly', '');
+$ok('a copy is made', backupRun() && ($new = array_values(array_diff(array_column(backupList(), 'name'), $had))) && count($new) === 1 && backupState()['ok'] >= time() - 60);
+$sql = (string)gzdecode(file_get_contents("$dir/{$new[0]}"));
+$ok('it holds the whole database', substr_count($sql, 'CREATE TABLE') === count($pdo->query('SHOW TABLES')->fetchAll()) && str_contains($sql, 'ci@example.com') && str_contains($sql, '-- End of backup'));
+$n = count(backupList()); backupNightly();
+$ok('only one a night', count(backupList()) === $n);
+file_put_contents("$dir/cut.gz", gzencode(substr($sql, 0, 5000))); $ok('a cut-off copy is noticed', !backupComplete("$dir/cut.gz") && backupComplete("$dir/{$new[0]}")); unlink("$dir/cut.gz");
+$lock = fopen("$dir/.lock", 'c'); flock($lock, LOCK_EX); $ok('two never run at once', backupMake() === null); fclose($lock);
+$fake = []; for ($i = 1; $i <= BACKUP_KEEP + 2; $i++) touch($fake[] = sprintf('%s/db-2001-01-%02d-000000-%s.sql.gz', $dir, $i, str_repeat('0', 16)));
+$made = backupMake(); $left = array_column(backupList(), 'name');
+$ok('the oldest are removed', count($left) === BACKUP_KEEP && in_array($made, $left, true) && !is_file($fake[0]));
+foreach ($fake as $f) @unlink($f);
+foreach ([$new[0], $made] as $f) if (!in_array($f, $had, true)) @unlink("$dir/$f");
+settingSet('backup_nightly', json_encode(['ok' => time() - 90000, 'error' => 'Disk full', 'since' => time() - 80000, 'try' => time()])); $ok('a failure is shown', backupTrouble() === 'Disk full');
+settingSet('backup_nightly', json_encode(['ok' => time() - 3 * 86400])); $ok('and so is silence', str_starts_with((string)backupTrouble(), 'The last copy is from'));
+settingSet('backup_nightly', $was);
+
+echo "Thank-you email\n";
+$pdo->exec("INSERT INTO events (title, type, visibility, event_date, event_time, timezone, starts_at_utc, is_active) VALUES ('CI Thanks &amp; more', 'webinar', 'public', CURDATE() - INTERVAL 3 DAY, '10:00:00', 'UTC', CURDATE() - INTERVAL 3 DAY, 1)");
+$tid = (int)$pdo->lastInsertId(); $ev = $pdo->query("SELECT * FROM events WHERE id = $tid")->fetch();
+$pdo->exec("INSERT INTO event_registrations (event_id, member_id, status) SELECT $tid, id, 'attended' FROM members WHERE email = 'ci@example.com'");
+foreach ([['came@example.com', 'attended'], ['CI@example.com', 'attended'], ['away@example.com', 'no_show'], ['open@example.com', 'registered']] as [$m, $st])
+    $pdo->prepare('INSERT INTO event_guest_registrations (event_id, full_name, email, status, token) VALUES (?,?,?,?,?)')->execute([$tid, 'Guest &lt;b&gt;', $m, $st, bin2hex(random_bytes(16))]);
+$pdo->exec("INSERT INTO certificates (uuid, certificate_no, event_id, recipient_name, recipient_email) VALUES (UUID(), 'CI-TH-1', $tid, 'Cert Only', 'cert@example.com')");
+$who = array_keys(eventAttendees($tid)); sort($who);
+$ok('goes to those who came or have a certificate, once each', $who === ['came@example.com', 'cert@example.com', 'ci@example.com']);
+$ok('the dashboard asks for it', in_array($tid, array_map('intval', array_column(thanksDue(), 'id')), true));
+$q = fn() => (int)$pdo->query("SELECT COUNT(*) FROM email_queue WHERE batch_label LIKE 'Thank you: CI Thanks%'")->fetchColumn();
+$ok('nothing is sent by itself', $q() === 0);
+$ok('sent to each', thanksSend($ev, 'Note <i>') === 3 && $q() === 3);
+$ok('never twice', thanksSend($ev, 'Note') === 0 && $q() === 3 && !in_array($tid, array_map('intval', array_column(thanksDue(), 'id')), true));
+$pdo->exec("UPDATE event_guest_registrations SET status = 'attended' WHERE event_id = $tid AND email = 'open@example.com'");
+$ok('someone marked later can still get it', array_keys(thanksWaiting($tid)) === ['open@example.com']);
+[$sub, $html] = thanksEmail($ev, 'cert@example.com', 'Guest <b>', 'Note <i>');
+$ok('the email', $sub === 'Thank you for joining CI Thanks & more' && str_contains($html, 'Guest &lt;b&gt;') && str_contains($html, 'Note &lt;i&gt;') && str_contains($html, 'verify.php?id='));
+$pdo->exec("DELETE FROM email_queue WHERE batch_label LIKE 'Thank you: CI Thanks%'"); $pdo->exec("DELETE FROM certificates WHERE event_id = $tid");
+foreach (['event_thanks', 'event_registrations', 'event_guest_registrations'] as $t) $pdo->exec("DELETE FROM $t WHERE event_id = $tid"); $pdo->exec("DELETE FROM events WHERE id = $tid");
+
 // Leave the seeded data as it was.
 $pdo->exec("UPDATE talks SET title = 'CI Swarm Robotics', slug = 'ci-swarm-robotics', file_hash = NULL, blog_post_id = NULL, blog_post_url = NULL WHERE id = 1");
 $pdo->exec("DELETE FROM settings WHERE `key` = 'blog_share'"); $pdo->exec("DELETE FROM announcements WHERE title = 'CI dup notice'");

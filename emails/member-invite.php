@@ -8,10 +8,10 @@ $first = explode(' ', preg_replace('/^(dr|prof|mr|mrs|ms|engr)\.?\s+/i', '', tri
     <img src="<?= emailLogoUrl() ?>" width="40" height="40" style="border-radius:8px;" alt="RARL"/>
   </div>
   <div style="background: #ffffff; padding: 30px; border-radius: 12px; border: 1px solid #eee;">
-    <p style="margin:0 0 4px; font-size:12px; font-weight:bold; letter-spacing:.08em; text-transform:uppercase; color: <?= BRAND_RED ?>;">Personal invitation</p>
+    <p style="margin:0 0 4px; font-size:12px; font-weight:bold; letter-spacing:.08em; text-transform:uppercase; color: <?= BRAND_RED ?>;">Invitation</p>
     <h2 style="margin:0 0 18px; font-size:22px; color:#111;">Join the RARL community</h2>
     <p>Dear <?= $t($first) ?>,</p>
-    <p><?= !empty($eventTitle) ? 'Thank you again for taking part in <strong>' . $t($eventTitle) . '</strong>. ' : '' ?>We'd love to welcome you as a member of the Robotics &amp; Automation Research Lab (RARL), UK.</p>
+    <p><?= !empty($eventTitle) ? 'Thank you again for taking part in <strong>' . $t($eventTitle) . '</strong>. ' : '' ?>We would be pleased to welcome you as a member of the Robotics &amp; Automation Research Lab (RARL), UK.</p>
     <p>Membership is free and gives you:</p>
     <ul style="padding-left:20px; margin:0 0 18px;">
       <li>Early access to RARL webinars, workshops and events</li>
@@ -23,7 +23,7 @@ $first = explode(' ', preg_replace('/^(dr|prof|mr|mrs|ms|engr)\.?\s+/i', '', tri
       <a href="<?= $t($inviteUrl) ?>" style="display:inline-block; padding:13px 26px; border-radius:8px; font-weight:bold; text-decoration:none; font-size:15px; background: <?= BRAND_RED ?>; color:#fff;">Accept invitation</a>
     </p>
     <p style="font-size:13px; color:#666;">This link is personal to you and works for <?= INVITE_DAYS ?> days, even when public registration is closed.</p>
-    <p style="margin-bottom:0;">Warm regards,<br><strong>The RARL Team</strong></p>
+    <p style="margin-bottom:0;">Kind regards,<br><strong>The RARL Team</strong></p>
   </div>
   <div style="text-align: center; font-size: 12px; color: #999; margin-top: 20px;">&copy; <?= date('Y') ?> Robotics &amp; Automation Research Lab (RARL)</div>
 </div>

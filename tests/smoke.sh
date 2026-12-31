@@ -70,7 +70,7 @@ grep -q 'Sign in\|name="password"' "$WORK/page.html" && fail "member login did n
 echo "Admin pages"
 A="$WORK/admin.jar"
 curl -s -c "$A" -b "$A" -o /dev/null -d "step=password&u=admin&p=ci-admin" "$BASE/admin/login.php"
-if part admin; then for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php speakers.php "speakers.php?edit=ci-speaker" "event-photos.php?event=1" resources.php people.php \
+if part admin; then for p in index.php members.php member-check.php import-members.php sections.php publications.php community.php events.php videos.php talks.php speakers.php "speakers.php?edit=ci-speaker" "event-photos.php?event=1" "event-thanks.php?event=1" resources.php people.php \
          certificates.php "certificates.php?view=history" membership-certificates.php templates.php inbox.php newsletter.php compose-email.php email-queue.php email-check.php \
          settings.php security.php partnerships.php plans.php migrate.php backup.php standing.php "standing.php?show=below" id-cards.php "id-cards.php?show=nophoto"; do
   check admin "$A" "admin/$p"
@@ -145,6 +145,9 @@ has 'CI Members Seminar' -b "$M" "$BASE/events.php?event=3" || fail "a member ca
 want "unknown speaker" 404 "$(code "$BASE/speaker.php?s=nobody")"
 has 'CI Hidden Talk' "$BASE/speaker.php?s=ci-speaker" && fail "a hidden talk is on the speaker's page"
 has 'speaker.php?s=ci-speaker' "$BASE/sitemap.php" || fail "speakers are missing from the sitemap"
+want "thank-you page without signing in" 302 "$(code -d "event=1&do=send" "$BASE/admin/event-thanks.php")"
+want "backup copy without signing in" 302 "$(code "$BASE/admin/backup.php?copy=x")"
+want "backup copy: other files" 404 "$(code -b "$A" "$BASE/admin/backup.php?copy=../../config.php")"
 want "event photos without signing in" 302 "$(code -d "event=1" "$BASE/admin/event-photos.php")"
 want "event photo without the token" 403 "$(code -b "$A" -d "event=1" "$BASE/admin/event-photos.php")"
 
